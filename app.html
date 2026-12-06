@@ -418,7 +418,7 @@ function renderBackup() {
   const n = S.estimates.length, t = lastBackup(), days = t ? (Date.now() - t) / 864e5 : Infinity;
   const cls = S.saveFail ? "bad" : n && days > 7 ? "warn" : "";
   const when = t ? new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "never";
-  B.innerHTML = `<div class="bk ${cls}"><p>${S.saveFail ? "<b>Your browser refused to save the latest change.</b> Back up now, then free some browser storage or use the hosted version. " : ""}Estimates in this copy are stored in this browser only. Last backup: <b>${when}</b>${n && t && days > 7 && !S.saveFail ? " (more than a week ago)" : ""}.${n && !t ? " Back up regularly so nothing is lost if browser data is cleared." : ""}</p>
+  B.innerHTML = `<div class="bk ${cls}"><p>${S.saveFail ? "<b>Your browser refused to save the latest change.</b> Back up now, then free some browser storage (or clear old site data) and reload. " : ""}Estimates in this copy are stored in this browser only. Last backup: <b>${when}</b>${n && t && days > 7 && !S.saveFail ? " (more than a week ago)" : ""}.${n && !t ? " Back up regularly so nothing is lost if browser data is cleared." : ""}</p>
     <button id="backupNow"${n ? "" : " disabled"}>Back up now (CSV)</button></div>`;
 }
 function loadLocal() { try { const j = JSON.parse(localStorage.getItem(LS) || "null"); if (j) { S.studies = j.studies || []; S.estimates = j.estimates || []; S.studyId = j.studyId; } } catch (e) {} }
@@ -483,7 +483,7 @@ async function lookupDOI(st) {
     put("studies", st); renderAll();
   } catch (e) {
     studyMsg = e.message === "notfound" ? "Crossref has no record of this DOI. Check it, or type the citation." :
-      "Couldn't reach Crossref from here (the hosted page can't contact outside sites). Type the citation, or ask Claude to fill citations from the saved DOIs; the offline copy can look DOIs up.";
+      "Couldn't reach Crossref (check your internet connection). Type the citation, or try again later.";
     renderStudy();
   }
 }
