@@ -1,0 +1,1239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RIO Classifier</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE work tool for speciation researchers: precise, calm, a little natural-history character
+   IDEA a dichotomous identification key plus the specimen label it produces
+   PICTURE the live label: the reproductive barrier sequence, highlighting where the keyed component acts, with the report string large
+   COLOUR white ground, near-black ink, one red accent for the selected path, green for done states
+   TYPE Archivo for headings, Source Sans 3 for text, JetBrains Mono for codes
+   LAYOUT laptop: key on the left, sticky label on the right, database below; phone: title, label, key, database */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101311);--ink:light-dark(#16130f,#ece8e1);--mute:light-dark(#615c55,#a49f97);--line:light-dark(#e2ded7,#2c302d);--panel:light-dark(#f7f6f3,#171b18);--red:light-dark(#c8261b,#ff5a4a);--redsoft:light-dark(#fbe9e6,#3a1a16);--leaf:light-dark(#2f6b3a,#7fc28a);--leafsoft:light-dark(#e8f2e9,#18291b);--amber:light-dark(#8a5a00,#f0b64a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,system-ui,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
+h1{font-size:clamp(30px,4vw,42px);font-weight:800}
+h2{font-size:22px;font-weight:700}
+h3{font-size:17px;font-weight:700}
+code,.code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+header{border-bottom:1px solid var(--line);padding:22px 0 18px}
+.top{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:end;justify-content:space-between}
+.sub{color:var(--mute);margin:6px 0 0;max-width:62ch}
+.status{font-size:14px;color:var(--mute);display:flex;align-items:center;gap:8px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--mute)}
+.dot.on{background:var(--leaf)}
+.study{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:18px;align-items:end}
+label.f{display:grid;gap:4px;font-size:14px;color:var(--mute);font-weight:600}
+input,select,textarea{font:16px "Source Sans 3",sans-serif;color:var(--ink);background:var(--bg);border:1px solid color-mix(in srgb,var(--ink) 28%,transparent);border-radius:8px;padding:9px 11px;min-height:44px;width:100%}
+textarea{min-height:70px;resize:vertical}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid color-mix(in srgb,var(--red) 55%,transparent);outline-offset:1px}
+button{font:600 15px "Source Sans 3",sans-serif;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid color-mix(in srgb,var(--ink) 30%,transparent);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{background:var(--panel)}
+button.pri{background:var(--red);border-color:var(--red);color:#fff}
+button.pri:hover{background:color-mix(in srgb,var(--red) 85%,#000)}
+button.ghost{border-color:transparent;color:var(--mute);padding:8px 10px}
+button.ghost:hover{color:var(--ink)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.study2{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1.2fr);gap:12px;margin-top:10px;align-items:end}
+.tag{font-weight:400;font-size:12.5px;color:var(--leaf);margin-left:4px}
+.msg{margin:0;font-size:14px;color:var(--amber);min-height:1.4em}
+.terms{font-size:12.5px;color:var(--mute);margin-top:3px;line-height:1.35;min-width:14em}
+.setups{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center}
+.chip{display:inline-flex;flex-wrap:wrap;gap:4px 8px;align-items:center;border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:6px 6px 6px 12px;font-size:14px}
+.chip b{font-weight:600}
+.chip button{min-height:32px;padding:2px 10px;font-size:13px;border-radius:999px}
+main.wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,380px);gap:32px;padding-top:24px;padding-bottom:28px}
+.sec{border-top:1px solid var(--line);padding:18px 0 22px}
+.sec:first-child{border-top:0;padding-top:0}
+.sechead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.done{color:var(--leaf);font-weight:700;font-size:14px}
+.q{font-weight:700;font-size:17px;margin:4px 0 4px}
+.help{color:var(--mute);font-size:14px;margin:0 0 10px}
+.opts{display:grid;gap:8px}
+.opt{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;font-weight:400;padding:10px 12px;border-radius:10px;background:var(--bg)}
+.opt .k{font-family:Archivo,sans-serif;font-weight:800;color:var(--red);width:1.6em}
+.opt code{color:var(--mute);font-size:12.5px}
+.opt:hover{border-color:var(--red);background:var(--redsoft)}
+.trail{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:4px}
+.trail li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;font-size:14px;padding:6px 10px;border-left:3px solid var(--leaf);background:var(--leafsoft);border-radius:0 6px 6px 0}
+.trail li span{color:var(--mute)}
+.trail button{min-height:30px;font-size:13px;padding:2px 8px}
+.result{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline;padding:12px 14px;border:1px solid var(--leaf);border-radius:10px;background:var(--leafsoft)}
+.result .code{font-weight:500}
+.defn{font-size:14px;color:var(--mute);margin:8px 0 0}
+.tnote{font-size:14px;margin:8px 0 0;padding:8px 10px;border-left:3px solid var(--amber);background:var(--panel);border-radius:0 6px 6px 0}
+.gloss{margin-top:18px;border-top:1px solid var(--line);padding-top:10px}
+.gloss summary{cursor:pointer;font:700 17px Archivo,sans-serif;min-height:40px;display:flex;align-items:center}
+.gloss dl{display:grid;grid-template-columns:minmax(10em,14em) minmax(0,1fr);gap:8px 18px;margin:8px 0 0;font-size:14.5px}
+.gloss dt{font-weight:700}.gloss dd{margin:0;color:var(--mute)}
+@media(max-width:600px){.gloss dl{grid-template-columns:minmax(0,1fr)}.gloss dd{margin-bottom:8px}}
+details.direct{margin-top:10px;font-size:14px}
+details.direct summary{cursor:pointer;color:var(--mute);min-height:32px}
+.types{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.type{text-align:left;font-weight:400;display:grid;gap:2px;align-content:start;padding:10px 12px}
+.type b{font-weight:700}
+.type small{color:var(--mute);font-size:13.5px;line-height:1.35}
+.type.sel{border-color:var(--red);background:var(--redsoft)}
+.type .sug{color:var(--leaf);font-weight:700;font-size:13px}
+.groups{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:14px}
+.groups.one{grid-template-columns:minmax(0,1fr)}
+.gl{display:grid;gap:6px;align-content:start}
+.gl h4{margin:0;font:700 14px "Source Sans 3",sans-serif}
+.gl h4 small{font-weight:400;color:var(--mute)}
+.ck{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;align-items:start;font-size:14.5px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.ck input{width:18px;height:18px;min-height:0;margin:2px 0 0;accent-color:var(--red)}
+.ck code{font-size:12px;color:var(--mute)}
+.ck:has(input:checked){border-color:var(--red);background:var(--redsoft)}
+.grp-sub{font-size:12.5px;color:var(--mute);margin:6px 0 0}
+.warn{color:var(--amber);font-size:14px;margin-top:8px}
+.vals{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:10px;margin-top:10px}
+.calc{margin-top:10px;font-size:14px;color:var(--mute)}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+aside{position:relative}
+.label{position:sticky;top:14px;max-height:calc(100vh - 28px);overflow:auto;border:1.5px solid var(--ink);border-radius:4px;padding:16px 18px 18px;background:var(--bg)}
+.label .pair{font-family:Archivo,sans-serif;font-weight:700;font-size:17px}
+.label .meta{font-size:14px;color:var(--mute)}
+.ri{font-family:Archivo,sans-serif;font-weight:800;font-size:clamp(40px,5vw,56px);line-height:1;letter-spacing:-.03em}
+.ci{color:var(--mute);font-size:14px;white-space:nowrap}
+.rep{font-family:"JetBrains Mono",monospace;font-size:15px;padding:9px 10px;background:var(--panel);border-radius:6px;margin:12px 0;overflow-wrap:anywhere}
+.dom{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:2px 10px;font-size:14px;padding:7px 0;border-top:1px dashed var(--line)}
+.dom .t{color:var(--mute)}
+.dom .v code{font-size:12.5px;color:var(--red)}
+.dom .v.none{color:var(--mute);font-style:italic}
+.db{padding-top:8px;padding-bottom:40px}
+.metabar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:14px}
+.mcount{font-size:14px;color:var(--mute)}
+.mpanel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
+.mgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.mgrid label:has(textarea){grid-column:1/-1}
+.msub{font-weight:700;font-size:13.5px;color:var(--mute);margin:12px 0 6px}
+.mcol h3{margin-bottom:2px}
+.refs{padding-bottom:64px;border-top:1px solid var(--line);padding-top:28px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 18px;border-bottom:1.5px solid var(--ink)}
+.tabs button{border:1px solid var(--line);border-bottom:0;border-radius:8px 8px 0 0;background:var(--panel);margin-bottom:-1.5px}
+.tabs button[aria-selected=true]{background:var(--bg);border-color:var(--ink);border-bottom:1.5px solid var(--bg);color:var(--ink)}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22em),1fr));gap:14px;margin-top:14px}
+.step{border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.step h3{font-size:16px}
+.step ul{margin:8px 0 0;padding-left:1.1em;font-size:14.5px}
+.step li{margin:3px 0}
+.step .here{margin-top:10px;font-size:13.5px;color:var(--leaf);font-weight:600}
+.exbar{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px;max-width:760px}
+.exg{margin-top:20px;border-top:1.5px solid var(--ink);padding-top:10px}
+.exg h3 i{font-weight:700}
+.exg .defn a{color:inherit}
+.ex{display:grid;grid-template-columns:3.2em minmax(0,1fr) minmax(0,1.1fr);gap:4px 16px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.ex .num{font:800 15px Archivo,sans-serif;color:var(--red)}
+.ex pre{margin:0;white-space:pre-wrap;font:13px/1.45 "JetBrains Mono",monospace;color:var(--mute)}
+.ex .rep2{font:500 14px "JetBrains Mono",monospace}
+.figs{display:grid;gap:28px}
+.fig2 img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;cursor:zoom-in;background:#fff}
+.fig2 figcaption{font-size:14.5px;margin-top:8px}
+.figrow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+.gl2{display:grid;grid-template-columns:minmax(10em,15em) minmax(0,1fr);gap:10px 22px;margin:0;font-size:15px}
+.gl2 dt{font-weight:700}.gl2 dd{margin:0}
+.lightbox{position:fixed;inset:0;background:rgba(10,10,10,.82);z-index:20;display:flex;flex-direction:column}
+.lightbox[hidden]{display:none}
+.lightbox button{align-self:flex-end;margin:10px;background:#fff;color:#111}
+.lbinner{overflow:auto;flex:1;padding:0 10px 10px}
+.lbinner img{display:block;max-width:none;width:1700px;margin:0 auto;background:#fff}
+.seq{display:grid;gap:2px;margin:12px 0 4px}
+.sg{font:700 13px Archivo,sans-serif;margin-top:2px}
+.st{display:grid;grid-template-columns:4px minmax(0,1fr);gap:8px;font-size:13.5px;line-height:1.3;padding:3px 8px 3px 0;border-radius:4px;color:var(--mute)}
+.st .bar{background:var(--line);border-radius:2px}
+.st.on{color:var(--ink);background:var(--redsoft);font-weight:600}
+.st.on .bar{background:var(--red)}
+.st.later{font-style:italic}
+.zy{font-size:12.5px;color:var(--mute);border-top:1px dashed color-mix(in srgb,var(--ink) 35%,transparent);padding-top:4px;margin-top:4px}
+.pbar{background:light-dark(#fff1cc,#33270a);border-bottom:1px solid color-mix(in srgb,var(--amber) 40%,transparent)}
+.pbin{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding-top:10px;padding-bottom:10px}
+.pbin p{margin:0;font-size:15px;max-width:70ch}
+.exhead{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;align-items:baseline}
+.excard{border:1px solid var(--leaf);background:var(--leafsoft);border-radius:10px;padding:12px 14px;margin-top:14px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+.excard p{margin:0}
+.photo{margin-top:12px;display:grid;gap:8px}
+.photo figure{margin:0;display:grid;grid-template-columns:120px minmax(0,1fr);gap:10px;align-items:start}
+.photo img{width:120px;height:120px;object-fit:cover;border-radius:8px;border:1px solid var(--line);background:var(--panel)}
+.photo figcaption{font-size:13px;color:var(--mute);overflow-wrap:anywhere}
+.photo .row button{min-height:36px;padding:4px 10px;font-size:14px}
+.thumbs{display:flex;gap:10px;margin:10px 0 2px}
+.thumbs figure{margin:0;display:grid;gap:3px;font-size:12px;color:var(--mute);width:72px}
+.thumbs img{width:72px;height:72px;object-fit:cover;border-radius:6px;border:1px solid var(--line)}
+.mapbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;background:var(--bg)}
+.mapbar input{flex:1 1 16em;width:auto}
+.mapbar button{margin:0;align-self:auto}
+#mapEl{flex:1;min-height:300px;background:#dfe3e0}
+#mapStat{margin:0;padding:10px 12px;background:var(--bg);font-size:14.5px}
+.toprt{display:grid;gap:8px;justify-items:end}
+.coder{min-width:15em}
+.bk{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:14.5px}
+.bk.warn{border-color:var(--amber);background:light-dark(#fff6df,#2b2209)}
+.bk.bad{border-color:var(--red);background:var(--redsoft)}
+.bk p{margin:0}
+.agree{border:1px solid var(--ink);border-radius:10px;padding:14px 16px;margin-bottom:16px}
+.agree .kpis{display:flex;flex-wrap:wrap;gap:8px 22px;margin:8px 0}
+.agree .kpis b{font:800 22px Archivo,sans-serif;display:block}
+.diff{color:var(--red);font-weight:700}
+.taxon{position:relative;margin-bottom:8px}
+.sugg{display:grid;gap:2px;margin-top:4px}
+.sugg button{text-align:left;font-weight:400;min-height:36px;padding:5px 10px;font-size:14px}
+.sugg button span{color:var(--mute);font-size:13px}
+.gbifok{color:var(--leaf)}
+.mcol .mgrid{margin-top:4px}
+.plots{padding-bottom:40px;border-top:1px solid var(--line);padding-top:28px}
+.pctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(10.5em,1fr));gap:10px;margin-bottom:6px}
+.pfig{position:relative;margin-top:6px}
+.pfig svg{display:block;width:100%;height:auto;font-family:"Source Sans 3",system-ui,sans-serif}
+.ptip{position:absolute;z-index:3;pointer-events:none;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13.5px;line-height:1.4;box-shadow:0 4px 14px rgba(0,0,0,.12);max-width:300px}
+.ptip code{font-size:12.5px}
+.plegend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px;font-size:14px;color:var(--mute)}
+.lg{display:inline-flex;gap:6px;align-items:center}
+.lg svg{flex:none}
+.lgb{font:inherit;color:inherit;background:none;border:1px solid transparent;border-radius:999px;padding:2px 8px 2px 4px;cursor:pointer}
+.lgb:hover{border-color:var(--line)}
+.lgb.on{border-color:var(--ink);color:var(--ink)}
+.lgclear{font:inherit;background:none;border:1px solid var(--line);border-radius:999px;padding:2px 10px;cursor:pointer;color:var(--ink)}
+.lghint{font-size:12px}
+.ptbl{margin-top:10px;font-size:14px}
+.ptbl summary{cursor:pointer;min-height:36px;color:var(--mute)}
+.about{border-top:1px solid var(--line);background:var(--panel);padding:22px 0 30px;font-size:14px;color:var(--mute)}
+.about p{margin:4px 0;max-width:110ch}
+.about b{color:var(--ink)}
+.offnote{font-size:13px;color:var(--mute);margin:6px 0 0}
+.seqcap{font-size:13.5px;color:var(--mute);margin:4px 0 8px}
+.dbhead{display:flex;flex-wrap:wrap;gap:10px 16px;justify-content:space-between;align-items:end;margin-bottom:12px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th{text-align:left;font-weight:700;font-size:13.5px;color:var(--mute);border-bottom:1.5px solid var(--ink);padding:8px 8px}
+td{border-bottom:1px solid var(--line);padding:8px 8px;vertical-align:top}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td code{font-size:13px;white-space:nowrap}
+tr.edit td{background:var(--redsoft)}
+td .row button{min-height:34px;padding:3px 10px;font-size:13px}
+.empty{padding:22px;border:1px dashed var(--line);border-radius:10px;color:var(--mute);text-align:center}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
+.toast.on{opacity:1}
+.panel{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:14px;margin-top:12px}
+.note{font-size:13.5px;color:var(--mute);margin-top:10px}
+@media(max-width:900px){.mpanel,.figrow{grid-template-columns:minmax(0,1fr)}.ex{grid-template-columns:2.6em minmax(0,1fr)}.ex>:last-child{grid-column:2}main.wrap{grid-template-columns:minmax(0,1fr)}aside{order:-1}.label{position:relative;top:0}}
+@media(max-width:600px){.toprt{justify-items:stretch;width:100%}.study,.study2{grid-template-columns:minmax(0,1fr)}.types{grid-template-columns:minmax(0,1fr)}.groups{grid-template-columns:minmax(0,1fr)}.mgrid,.exbar,.gl2{grid-template-columns:minmax(0,1fr)}.gl2 dd{margin-bottom:8px}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mute);font-weight:600;text-align:left}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="pbar" id="practiceBar" hidden><div class="wrap pbin"><p><b>Practice mode.</b> Worked examples to open, explore and edit freely. Nothing here goes into your database or exports.</p>
+  <div class="row"><button id="clearPractice">Clear practice studies</button><button class="pri" id="leavePractice">Back to my database</button></div></div></div>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>RIO classifier</h1>
+        <p class="sub">Key out each reproductive isolation estimate into the Reproductive Isolation Ontology (Walker et al. 2026), calculate RI<sub>4</sub>, and keep the coded database.</p>
+      </div>
+      <div class="toprt"><label class="f coder">Your name (coder)<input id="coder" placeholder="Name or initials" autocomplete="name"></label>
+      <div class="status"><span class="dot" id="dbdot"></span><span id="dbstat">Saved in this browser only</span></div></div>
+    </div>
+    <div class="study">
+      <label class="f">Study
+        <div class="row" style="flex-wrap:nowrap"><select id="studySel" aria-label="Study"></select><button id="newStudy" title="New study">New</button></div>
+      </label>
+      <label class="f">Lineage 1 name<input id="l1" placeholder="e.g. H. diekei (M-race)"></label>
+      <label class="f">Lineage 2 name<input id="l2" placeholder="e.g. H. diekei (D-race)"></label>
+    </div>
+    <div class="study2">
+      <label class="f">Reference (full citation)<input id="ref" placeholder="Type it, or fill it from the DOI"></label>
+      <label class="f">DOI<div class="row" style="flex-wrap:nowrap"><input id="doi" placeholder="10.xxxx/xxxxx"><button id="doiLook" style="white-space:nowrap">Look up</button></div></label>
+      <label class="f"><span>Study name <span class="tag" id="nameMode"></span></span><div class="row" style="flex-wrap:nowrap"><input id="sname"><button class="ghost" id="nameAuto" title="Go back to the automatic name">Auto</button></div></label>
+    </div>
+    <div class="row" style="justify-content:space-between;margin-top:6px"><p class="msg" id="studyMsg" role="status"></p><button class="ghost" id="delStudy">Delete study</button></div>
+    <div class="setups" id="setups"></div>
+    <div id="setupPanel"></div>
+    <div class="metabar" id="metaBar"></div>
+    <div id="metaPanel"></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="builder"></div>
+  <aside><div class="label" id="label"></div></aside>
+</main>
+
+<section class="wrap db">
+  <div class="dbhead">
+    <div><h2>Coded estimates</h2><p class="sub" id="dbsum" style="margin-top:4px"></p></div>
+    <div class="row">
+      <select id="scope" aria-label="Rows to show"><option value="study">This study</option><option value="all">All studies</option></select>
+      <button id="copyTab">Copy two-column table</button>
+      <button id="dlCsv">Download CSV</button>
+      <button id="copyCsv">Copy CSV</button>
+      <label class="f" style="display:inline-grid"><span style="position:absolute;left:-9999px">Import CSV</span><input type="file" id="imp" accept=".csv,text/csv" multiple style="display:none"><button type="button" id="impBtn">Import CSV</button></label>
+    </div>
+  </div>
+  <div id="backup"></div>
+  <div id="agree"></div>
+  <div id="table"></div>
+  <p class="note">RI = 1 − 2H/(H + C) for interaction and individual estimates; RI = 1 − S/(S + U) for co-occurrence, as written in RIO Table S1 (Sobel &amp; Chen 2014). Table S5b lists the no-direction "Isolation" row as D0001; this tool uses D0000, as Tables S5a and S5c do. Context rule for labs and cages follows the RIO authors' guidance: anything not in the actual, unmodified habitat is ex-situ. Terms: <span id="ver"></span>.</p>
+</section>
+<section class="wrap plots" id="plots">
+  <h2>Explore the database</h2>
+  <p class="sub" style="margin-top:4px">Quick plots for looking at the coded estimates. Several estimates often come from one study or species pair, so they are not independent: use these to explore, and the CSV (or the R script in the toolkit) for formal analysis.</p>
+  <div class="tabs" role="tablist" id="ptabs">
+    <button role="tab" data-ptype="dots">RI dot plot</button>
+    <button role="tab" data-ptype="asym">Asymmetry</button>
+    <button role="tab" data-ptype="cover">Coverage</button>
+  </div>
+  <div class="pctl" id="pctl"></div>
+  <p class="defn" id="pnote"></p>
+  <div class="pfig" id="pfig"><svg id="psvg" role="img" aria-label="Plot of the coded estimates"></svg><div class="ptip" id="ptip" hidden></div></div>
+  <div class="plegend" id="plegend"></div>
+  <div class="row" style="margin-top:10px"><button id="pSvg">Download SVG</button><button id="pPng">Download PNG</button></div>
+  <details class="ptbl"><summary>Show the plotted values</summary><div class="scroll" id="ptable"></div></details>
+</section>
+<section class="wrap refs" id="reference">
+  <h2>Using the RIO</h2>
+  <p class="sub" style="margin-top:4px">The guide, worked examples, figures and glossary from the RIO v1.02 workbook.</p>
+  <div class="tabs" role="tablist" id="tabs">
+    <button role="tab" data-tab="start">Quick start</button>
+    <button role="tab" data-tab="examples">Worked examples (41)</button>
+    <button role="tab" data-tab="figures">Figures (3)</button>
+    <button role="tab" data-tab="glossary">Glossary (13 terms)</button>
+  </div>
+  <div id="tabPane" role="tabpanel"></div>
+  <p class="note">Guide text, worked examples, figures and glossary from the RIO v1.02 workbook and Walker et al. (2026), <i>Evolution Letters</i> 10(5): 441–455, <a href="https://doi.org/10.1093/evlett/qrag023" target="_blank" rel="noopener">doi.org/10.1093/evlett/qrag023</a>, reused under CC BY 4.0.</p>
+</section>
+<footer class="about"><div class="wrap">
+  <p><b>RIO classifier v1.0</b> · Developed by Arif Maulana, with assistance from Claude (Anthropic) · Contact: <a href="mailto:am75@sanger.ac.uk">am75@sanger.ac.uk</a></p>
+  <p>Based on the Reproductive Isolation Ontology (Walker et al. 2026, <i>Evolution Letters</i> 10(5): 441–455, <a href="https://doi.org/10.1093/evlett/qrag023" target="_blank" rel="noopener">doi.org/10.1093/evlett/qrag023</a>; CC BY 4.0). An independent tool, not an official RIO product.</p>
+  <p><b>How to cite:</b> Maulana, A. (2026). <i>RIO classifier</i> (version 1.0) [software]. Developed with assistance from Claude (Anthropic). Please also cite Walker et al. (2026) for the ontology.</p>
+</div></footer>
+<div class="lightbox" id="mapBox" hidden><div class="mapbar"><b id="mapTitle">Pick the sample location</b>
+  <input id="mapQ" placeholder="Search a place, e.g. Bogor, Indonesia" aria-label="Search a place"><button id="mapSearch">Search</button><button id="mapClose">Done</button></div>
+  <div id="mapEl"></div><p id="mapStat">Click the map where the sample came from. Coordinates, country, place name and elevation are filled in for you to check.</p></div>
+<div class="lightbox" id="lightbox" hidden><button id="lbClose">Close</button><div class="lbinner"><img id="lbImg" alt=""></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>/*__DATA__*/</script>
+<script>/*__FIGS__*/</script>
+<script>/*__COUNTRIES__*/</script>
+<script>/*__CORE__*/</script>
+<script>
+{
+const R = RIOCore(RIO_DATA);
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const LS = "rio-classifier-v1";
+const TYPES = [
+  { k: "interaction", t: "Interaction outcome", d: "A value from females of one group meeting males of another: mate choice, mating, pollen transfer, crosses." },
+  { k: "individual", t: "Individual-based", d: "A trait of individuals of one group: habitat or host choice, immigrant or hybrid survival, fertility, egg number." },
+  { k: "cooccurrence", t: "Co-occurrence", d: "Overlap of distributions in space or time: range, habitat or flowering-time overlap." } ];
+const MODES = {
+  HC: "C and H values", choice: "Choice test counts", props: "Two proportions (counts)", SU: "U and S values", RI: "RI already calculated" };
+
+let S = { studies: [], estimates: [], studyId: null, scope: "study", setupEdit: null, delArm: null };
+let F = blankForm();
+let db = null;
+const TOOL_VERSION = "1.0";
+/*__PLOTS__*/
+
+function blankForm(keep) {
+  return Object.assign({ id: null, setupId: null, barrier: "", notes: "", compAnswers: [], compRefine: null, compOverride: null,
+    dirType: null, C: [], H: [], mode: "HC", v: {} }, keep || {});
+}
+const study = () => S.studies.find(s => s.id === S.studyId);
+const names = st => [(st && st.l1) || "Lineage 1", (st && st.l2) || "Lineage 2"];
+const nameify = (txt, st) => { const [a, b] = names(st); return String(txt)
+  .replace(/lineages? 1 (&|and) 2/gi, `${a} & ${b}`).replace(/lineages? 2 (&|and) 1/gi, `${b} & ${a}`)
+  .replace(/lineage 1/gi, a).replace(/lineage 2/gi, b); };
+
+/* ---------- derived values of the form ---------- */
+function compState() {
+  if (F.compOverride) return { code: F.compOverride, steps: [], done: true, next: null };
+  const w = R.walk(R.componentNode, F.compAnswers);
+  if (F.compRefine) w.code = F.compRefine;
+  return w;
+}
+function dirState() {
+  if (!F.dirType) return null;
+  if (!F.C.length && !(F.H.length)) return null;
+  return R.lookupDirection(F.dirType, F.C, F.H);
+}
+function setupOf(id, st) { return ((st || study())?.setups || []).find(x => x.id === id); }
+let bootCache = { key: "", val: null };
+function compute() {
+  const v = F.v, num = x => (x === "" || x == null ? NaN : +x);
+  const manual = { lo: num(v.lo), hi: num(v.hi) };
+  let out = { RI: NaN, lo: NaN, hi: NaN, method: "", a: NaN, b: NaN, kind: F.dirType === "cooccurrence" ? "SU" : "HC" };
+  if (F.mode === "HC") { out.a = num(v.C); out.b = num(v.H); out.RI = R.calcRI("HC", out.a, out.b); out.method = "RI4 from C and H"; }
+  if (F.mode === "SU") { out.a = num(v.U); out.b = num(v.S); out.RI = R.calcRI("SU", out.a, out.b); out.method = "RI4 from U and S"; }
+  if (F.mode === "RI") { out.RI = num(v.RI); out.method = "RI as reported"; }
+  if (F.mode === "choice") { const r = R.choiceTestRI(num(v.k), num(v.n)); if (r) Object.assign(out, { a: r.C, b: r.H, RI: r.RI, lo: r.lo, hi: r.hi, method: r.method }); }
+  if (F.mode === "props") {
+    const key = [v.kC, v.nC, v.kH, v.nH].join("|");
+    if (key !== bootCache.key) bootCache = { key, val: R.bootstrapRI("HC", num(v.kC), num(v.nC), num(v.kH), num(v.nH)) };
+    const r = bootCache.val; if (r) Object.assign(out, { a: num(v.kC) / num(v.nC), b: num(v.kH) / num(v.nH), RI: r.RI, lo: r.lo, hi: r.hi, method: r.method });
+  }
+  if (isFinite(manual.lo) && isFinite(manual.hi)) { out.lo = manual.lo; out.hi = manual.hi; out.method += (out.method ? "; " : "") + "CI entered manually"; }
+  return out;
+}
+const dirShort = code => { const t = R.term(code).split(" // "); return t[t.length - 1]; };
+function focalOf(dcode) { const t = R.term(dcode); return /Isolation of lineage 1/.test(t) ? 1 : /Isolation of lineage 2/.test(t) ? 2 : 0; }
+
+/* ---------- persistence ---------- */
+const LSP = "rio-classifier-practice-v1", OFFLINE = location.protocol === "file:";
+function savePractice() { try { localStorage.setItem(LSP, JSON.stringify({ studies: S.studies, estimates: S.estimates, studyId: S.studyId })); } catch (e) {} }
+function enterPractice() {
+  if (S.practice) return;
+  S.real = { studies: S.studies, estimates: S.estimates, studyId: S.studyId }; S.practice = true;
+  let j = null; try { j = JSON.parse(localStorage.getItem(LSP) || "null"); } catch (e) {}
+  S.studies = (j && j.studies) || []; S.estimates = (j && j.estimates) || []; S.studyId = j && j.studyId;
+  F = blankForm(); S.setupEdit = null; renderPracticeBar();
+}
+function leavePractice() {
+  if (!S.practice) return; savePractice();
+  S.studies = S.real.studies; S.estimates = S.real.estimates; S.studyId = S.real.studyId; S.real = null; S.practice = false;
+  F = blankForm(); S.setupEdit = null; studyMsg = ""; renderPracticeBar(); renderAll(); window.scrollTo({ top: 0 });
+}
+function renderPracticeBar() {
+  $("practiceBar").hidden = !S.practice;
+  ["dlCsv", "copyCsv", "copyTab", "impBtn"].forEach(id => { $(id).disabled = !!S.practice; $(id).title = S.practice ? "Not available in practice mode" : ""; });
+  $("dbstat").textContent = S.practice ? "Practice mode: kept in this browser only" : db ? "Saved to this artifact's database" : "Saved in this browser only";
+}
+function saveLocal() { if (db || S.practice) return; try { localStorage.setItem(LS, JSON.stringify({ studies: S.studies, estimates: S.estimates, studyId: S.studyId })); if (S.saveFail) { S.saveFail = false; renderBackup(); } }
+  catch (e) { S.saveFail = true; renderBackup(); toast("Your browser refused to save. Back up now (see below the table heading)."); } }
+const LSB = "rio-classifier-last-backup";
+function lastBackup() { try { return +localStorage.getItem(LSB) || 0; } catch (e) { return 0; } }
+function renderBackup() {
+  const B = $("backup"); if (!B) return;
+  if (db || S.practice) { B.innerHTML = ""; return; }
+  const n = S.estimates.length, t = lastBackup(), days = t ? (Date.now() - t) / 864e5 : Infinity;
+  const cls = S.saveFail ? "bad" : n && days > 7 ? "warn" : "";
+  const when = t ? new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "never";
+  B.innerHTML = `<div class="bk ${cls}"><p>${S.saveFail ? "<b>Your browser refused to save the latest change.</b> Back up now, then free some browser storage or use the hosted version. " : ""}Estimates in this copy are stored in this browser only. Last backup: <b>${when}</b>${n && t && days > 7 && !S.saveFail ? " (more than a week ago)" : ""}.${n && !t ? " Back up regularly so nothing is lost if browser data is cleared." : ""}</p>
+    <button id="backupNow"${n ? "" : " disabled"}>Back up now (CSV)</button></div>`;
+}
+function loadLocal() { try { const j = JSON.parse(localStorage.getItem(LS) || "null"); if (j) { S.studies = j.studies || []; S.estimates = j.estimates || []; S.studyId = j.studyId; } } catch (e) {} }
+async function put(coll, obj) {
+  const list = coll === "studies" ? S.studies : S.estimates, i = list.findIndex(x => x.id === obj.id);
+  if (i >= 0) list[i] = obj; else list.push(obj);
+  if (S.practice) return savePractice();
+  saveLocal();
+  if (db) { try { await db.collection(coll).doc(obj.id).set(JSON.parse(JSON.stringify(obj))); } catch (e) { toast(e && e.code === "quota_exceeded" ? "Database is full: export and delete old rows" : "Could not save to the database; kept in this browser"); } }
+}
+async function del(coll, id) {
+  if (coll === "studies") S.studies = S.studies.filter(x => x.id !== id); else S.estimates = S.estimates.filter(x => x.id !== id);
+  if (S.practice) return savePractice();
+  saveLocal();
+  if (db) { try { await db.collection(coll).doc(id).delete(); } catch (e) { toast("Could not delete from the database"); } }
+}
+function toast(m) { const t = $("toast"); t.textContent = m; t.classList.add("on"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("on"), 2600); }
+
+/* ---------- study naming and references ---------- */
+let studyMsg = "";
+function shortFromText(t) {
+  t = String(t || ""); const y = (t.match(/\b(1[89]|20)\d{2}[a-z]?\b/) || [])[0], sn = (t.match(/^\s*([A-ZÀ-Ý][A-Za-zÀ-ÿ'’\-]+)/) || [])[1];
+  if (!y || !sn) return "";
+  const before = t.slice(0, t.indexOf(y));
+  const multi = /&| and |et al/i.test(before) || (before.match(/,/g) || []).length >= 2;
+  return `${sn}${multi ? " et al." : ""} ${y}`;
+}
+const shortRef = st => st.short || shortFromText(st.ref);
+function autoName(st) {
+  const pair = st.l1 && st.l2 ? `${st.l1} × ${st.l2}` : st.l1 || st.l2 || "New study", sr = shortRef(st);
+  return sr ? `${pair} (${sr})` : pair;
+}
+const nameTaken = (name, id) => S.studies.some(x => x.id !== id && (x.name || "").trim().toLowerCase() === String(name).trim().toLowerCase());
+function applyName(st) {
+  if (st.nameManual) return;
+  const c = autoName(st);
+  if (nameTaken(c, st.id)) { studyMsg = `Another study is already called “${c}”. Add or change the reference, or edit the name.`; return; }
+  st.name = c; studyMsg = "";
+}
+function formatCitation(m, doi) {
+  const au = (m.author || []).map(a => ({ fam: a.family || a.name || "", ini: (a.given || "").split(/[\s.]+/).filter(Boolean).map(g => g.split("-").map(h => h[0] + ".").join("-")).join(" ") })).filter(a => a.fam);
+  const list = au.map(a => a.ini ? `${a.fam}, ${a.ini}` : a.fam);
+  const auStr = list.length <= 1 ? list[0] || "" : list.length === 2 ? `${list[0]}, & ${list[1]}` : `${list.slice(0, -1).join(", ")}, & ${list[list.length - 1]}`;
+  const dp = (m.issued || m["published-print"] || m["published-online"] || {})["date-parts"], year = (dp && dp[0] && dp[0][0]) || "n.d.";
+  const strip = x => String(x || "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+  const title = strip((m.title || [])[0]), jour = strip((m["container-title"] || [])[0]);
+  let full = `${auStr} (${year}). ${title}${/[.?!]$/.test(title) ? "" : "."} ${jour}${m.volume ? `, ${m.volume}` : ""}${m.issue ? `(${m.issue})` : ""}${m.page ? `, ${String(m.page).replace("-", "–")}` : ""}. https://doi.org/${doi}`;
+  full = full.replace(/\s+\./g, ".").replace(/\.\s*\./g, ".");
+  const short = au.length === 0 ? `${year}` : au.length === 1 ? `${au[0].fam} ${year}` : au.length === 2 ? `${au[0].fam} & ${au[1].fam} ${year}` : `${au[0].fam} et al. ${year}`;
+  return { full, short };
+}
+async function lookupDOI(st) {
+  const doi = String(st.doi || "").trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i, "").replace(/^doi:\s*/i, "");
+  if (!/^10\.\d{4,9}\/\S+$/.test(doi)) { studyMsg = "That doesn't look like a DOI: it should start with 10. and contain a slash."; return renderStudy(); }
+  studyMsg = "Looking up the DOI…"; renderStudy();
+  try {
+    const r = await fetch("https://api.crossref.org/works/" + doi.split("/").map(encodeURIComponent).join("/"));
+    if (r.status === 404) throw new Error("notfound");
+    if (!r.ok) throw new Error("http");
+    const c = formatCitation((await r.json()).message, doi);
+    st.doi = doi; st.ref = c.full; st.short = c.short; studyMsg = ""; applyName(st); if (!studyMsg) studyMsg = "Citation filled in from Crossref.";
+    put("studies", st); renderAll();
+  } catch (e) {
+    studyMsg = e.message === "notfound" ? "Crossref has no record of this DOI. Check it, or type the citation." :
+      "Couldn't reach Crossref from here (the hosted page can't contact outside sites). Type the citation, or ask Claude to fill citations from the saved DOIs; the offline copy can look DOIs up.";
+    renderStudy();
+  }
+}
+
+/* ---------- barrier sequence strip ---------- */
+function seqHTML(code) {
+  const sp = code ? R.stageSpan(code) : null, on = i => sp && i >= sp[0] && i <= sp[1];
+  const row = i => `<div class="st${on(i) ? " on" : ""}${i === 9 ? " later" : ""}"><span class="bar"></span><span>${esc(R.STAGES[i])}</span></div>`;
+  const n = sp ? sp[1] - sp[0] + 1 : 0;
+  const cap = !sp ? "Key out the component to see where in the sequence the barrier acts." :
+    n === 1 ? `Acts at one stage: ${R.STAGES[sp[0]]}.` : `A broader term: it covers ${n} stages, because the measure can't separate them.`;
+  return `<div class="seq" aria-label="Reproductive barrier sequence"><div class="sg">Prezygotic</div>${[0, 1, 2, 3, 4, 5].map(row).join("")}
+    <div class="zy">Hybrid zygote forms</div><div class="sg">Postzygotic</div>${[6, 7, 8, 9].map(row).join("")}</div><p class="seqcap">${esc(cap)}</p>`;
+}
+
+/* ---------- study metadata ---------- */
+const LTYPES = [["", "Not recorded"], "species", "subspecies", "variety", "morph", "ecotype", "cytotype", ["host race", "host race (not in RIO list)"], ["geographic race", "geographic race (not in RIO list)"], ["biotype", "biotype (not in RIO list)"], ["other", "other (please specify)"]];
+const COUNTRIES = [["", "Not recorded"], ...(window.RIO_COUNTRIES || []).map(([c, n]) => n), ["other", "Disputed or other area (please specify)"], "International waters"];
+const META_LIN = [["sciName", "Scientific name (as in the paper)"], ["class", "Class"], ["order", "Order"], ["family", "Family"], ["genus", "Genus"], ["species", "Species epithet"], ["ltype", "Lineage type", LTYPES], ["ltypeOther", "Lineage type (specify)"], ["form", "Name or label (e.g. M-race)"], ["host", "Habitat or host"],
+  ["locality", "Locality"], ["country", "Country", COUNTRIES], ["countryOther", "Area (specify)"], ["lat", "Latitude (decimal)"], ["lon", "Longitude (decimal)"], ["elev", "Elevation (m)"],
+  ["coordSrc", "Coordinate source", ["", "from the paper", "estimated from map", "estimated from place name", "other"]],
+  ["stype", "Sample type", ["", "wild-caught", "lab line", "wild-caught, lab-reared", "other", "unknown"]], ["gens", "Generations in lab"]];
+const META_INFO = [["taxonSource", "taxon_source"], ["gbifKey", "taxon_id"], ["acceptedName", "accepted_name"], ["gbifStatus", "taxon_status"]];
+const LIN_N = 10;
+const metaHidden = (x, id) => (id === "ltypeOther" && x.ltype !== "other") || (id === "countryOther" && x.country !== "other");
+const META_PAIR = [["geo", "Geographic relationship", ["", "allopatric", "parapatric", "sympatric", "unknown"]], ["geoBasis", "Basis for that", ["", "stated by authors", "inferred by coder"]],
+  ["div", "Divergence time"], ["divUnit", "Unit", ["Mya", "kya", "years", "generations"]], ["divSrc", "Divergence time source / method"], ["gd", "Genetic distance"],
+  ["gdMetric", "Metric (e.g. COI p-distance, FST)"], ["gdSrc", "Genetic distance source"], ["eco", "Ecological divergence", ["", "same host/habitat", "different hosts/habitats", "partly overlapping", "unknown"]],
+  ["ecoDesc", "Ecological divergence, details"], ["notes", "Notes"]];
+const META_STUDY = [["data", "Raw data", [["", "Not recorded"], "deposited in a repository", "in the paper or supplement", "on request", "not stated", "not available"]], ["dataLink", "Data link (DOI or URL)"]];
+const STUDY_COLS = { data: "data_availability", dataLink: "data_link" };
+function metaCount(st) {
+  const m = st.meta || {}; let f = 0, t = 0;
+  ["l1", "l2"].forEach(g => META_LIN.forEach(([id]) => { const x = m[g] || {}; if (metaHidden(x, id)) return; t++; if (x[id]) f++; }));
+  META_PAIR.forEach(([id]) => { if (id === "divUnit") return; t++; if ((m.pair || {})[id]) f++; });
+  META_STUDY.forEach(([id]) => { t++; if ((m.study || {})[id]) f++; });
+  return [f, t];
+}
+function geoHTML(st, g) {
+  const x = ((st.meta || {})[g]) || {};
+  if (!x.lat || !x.lon) return "";
+  const la = +x.lat, lo = +x.lon;
+  if (!(isFinite(la) && isFinite(lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180)) return `<p class="msg">Latitude must be −90 to 90 and longitude −180 to 180, in decimal degrees (south and west negative).</p>`;
+  return `<p class="defn"><a href="https://www.openstreetmap.org/?mlat=${la}&amp;mlon=${lo}#map=9/${la}/${lo}" target="_blank" rel="noopener">Check on a map: ${la}, ${lo}</a></p>`;
+}
+function renderMeta(force) {
+  const st = study(), B = $("metaBar"), P = $("metaPanel");
+  if (!st) { B.innerHTML = ""; P.innerHTML = ""; return; }
+  const [f, t] = metaCount(st);
+  B.innerHTML = `<button id="metaToggle" aria-expanded="${!!S.metaOpen}">${S.metaOpen ? "Hide" : "Show"} study metadata</button><span class="mcount">${f} of ${t} fields filled: taxonomy, host, sample origin, how the pair differs, and where the raw data are</span>`;
+  if (!S.metaOpen) { P.innerHTML = ""; return; }
+  if (!force && P.contains(document.activeElement) && P.innerHTML) return;
+  const keepFocus = force && document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.meta : null;
+  const [a, b] = names(st), m = st.meta || {};
+  const field = (g, [id, label, opts]) => { const x = m[g] || {}; if (metaHidden(x, id)) return ""; const v = x[id] ?? (id === "divUnit" ? "Mya" : ""), key = `${g}.${id}`;
+    if (opts) return `<label class="f">${esc(label)}<select data-meta="${key}">${opts.map(o => { const [ov, ol] = Array.isArray(o) ? o : [o, o || "Not recorded"]; return `<option value="${esc(ov)}"${ov === v ? " selected" : ""}>${esc(ol)}</option>`; }).join("")}</select></label>`;
+    if (id === "notes" || id === "ecoDesc") return `<label class="f">${esc(label)}<textarea data-meta="${key}">${esc(v)}</textarea></label>`;
+    return `<label class="f">${esc(label)}<input data-meta="${key}" value="${esc(v)}"${["lat", "lon", "elev", "gens", "div", "gd"].includes(id) ? ' inputmode="decimal"' : ""}></label>`; };
+  const lin = (g, nm) => `<div class="mcol"><h3>${esc(nm)}</h3><p class="msub">Lineage</p>
+    <div class="taxon"><label class="f">Scientific name (as in the paper)<input data-meta="${g}.sciName" list="taxaList" autocomplete="off" value="${esc((m[g] || {}).sciName || "")}" placeholder="${OFFLINE ? "Start typing: suggestions from GBIF and the Catalogue of Life" : "Type the name"}"></label>
+      <div class="sugg" id="sugg-${g}"></div><div id="gbif-${g}">${gbifInfo((m[g] || {}))}</div></div>
+    <div class="mgrid">${META_LIN.slice(1, LIN_N).map(x => field(g, x)).join("")}</div>
+    <div class="photo" id="photo-${g}">${photoHTML(st, g)}</div>
+    <p class="msub">Sample used in this study</p>${OFFLINE ? `<button data-mapfor="${g}">Pick the location on a map</button>` : `<p class="offnote">Picking the location on a map works in the offline copy of this tool.</p>`}
+    <div class="mgrid" style="margin-top:8px">${META_LIN.slice(LIN_N).map(x => field(g, x)).join("")}</div><div id="geo-${g}">${geoHTML(st, g)}</div></div>`;
+  P.innerHTML = `<div class="panel mpanel">${lin("l1", a)}${lin("l2", b)}<div class="mcol"><h3>The pair</h3><p class="msub">How the two lineages differ</p><div class="mgrid">${META_PAIR.map(x => field("pair", x)).join("")}</div><p class="msub" style="margin-top:12px">Raw data behind this study</p><div class="mgrid">${META_STUDY.map(x => field("study", x)).join("")}</div><div id="dlink">${dataLinkHTML(m.study)}</div></div></div>`;
+  if (keepFocus) { const el = P.querySelector(`[data-meta="${keepFocus}"]`); if (el) el.focus(); }
+  renderTaxaList();
+}
+function dataLinkHTML(x) { const v = ((x || {}).dataLink || "").trim(); if (!v) return "";
+  const u = /^10\.\d{4,}\//.test(v) ? "https://doi.org/" + v : /^https?:\/\//.test(v) ? v : ""; return u ? `<p class="defn"><a href="${esc(u)}" target="_blank" rel="noopener">Open the data link</a></p>` : ""; }
+const metaCols = () => [...["l1", "l2"].flatMap(g => [...META_LIN.map(([id]) => `${g}_${id}`), ...META_INFO.map(([, c]) => `${g}_${c}`)]), ...META_PAIR.map(([id]) => `pair_${id}`), ...META_STUDY.map(([id]) => STUDY_COLS[id])];
+const metaVals = st => { const m = st.meta || {}; return [...["l1", "l2"].flatMap(g => [...META_LIN.map(([id]) => (m[g] || {})[id] ?? ""), ...META_INFO.map(([id]) => (m[g] || {})[id] ?? "")]), ...META_PAIR.map(([id]) => (m.pair || {})[id] ?? ""), ...META_STUDY.map(([id]) => (m.study || {})[id] ?? "")]; };
+
+/* ---------- taxon names: GBIF suggestions (offline copy) and names already in the database (everywhere) ---------- */
+function gbifInfo(x) {
+  if (!x.sciName) return "";
+  if (!x.gbifKey) return `<p class="offnote">Not matched to a taxonomic checklist${OFFLINE ? ": choose a suggestion to match it, or keep the name as typed." : "."}</p>`;
+  const src = x.taxonSource || "GBIF", col = src === "Catalogue of Life";
+  const url = col ? `https://www.catalogueoflife.org/data/taxon/${encodeURIComponent(x.gbifKey)}` : `https://www.gbif.org/species/${encodeURIComponent(x.gbifKey)}`;
+  return `<p class="offnote gbifok">${esc(src)}: <i>${esc(x.acceptedName || "")}</i>, ${esc(x.gbifStatus || "")} · <a href="${url}" target="_blank" rel="noopener">ID ${esc(x.gbifKey)}</a></p>`;
+}
+function renderTaxaList() {
+  let dl = $("taxaList"); if (!dl) { dl = document.createElement("datalist"); dl.id = "taxaList"; document.body.appendChild(dl); }
+  const all = [...S.studies, ...((S.real && S.real.studies) || [])], set = new Set();
+  all.forEach(st => ["l1", "l2"].forEach(g => { const x = ((st.meta || {})[g]) || {}; [x.sciName, x.acceptedName].forEach(n => n && set.add(n)); }));
+  dl.innerHTML = [...set].sort().map(n => `<option value="${esc(n)}"></option>`).join("");
+}
+let gbT = null; const TAXA = {}; const DSNAME = { "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c": "GBIF Backbone" };
+async function dsName(key) {
+  if (!key) return "GBIF"; if (DSNAME[key]) return DSNAME[key];
+  try { const r = await fetch("https://api.gbif.org/v1/dataset/" + encodeURIComponent(key)); const j = r.ok ? await r.json() : {};
+    const t = String(j.title || "").trim(); DSNAME[key] = /catalogue of life/i.test(t) ? "Catalogue of Life (via GBIF)" : t ? `${t.length > 48 ? t.slice(0, 46) + "…" : t} (via GBIF)` : "GBIF"; }
+  catch (e) { DSNAME[key] = "GBIF"; }
+  return DSNAME[key];
+}
+const lowStatus = s => String(s || "").toLowerCase().replace(/_/g, " ");
+// Search three places: GBIF Backbone suggestions, all GBIF-hosted checklists, and the Catalogue of Life directly
+function gbifSuggest(g, q) {
+  const box = $("sugg-" + g); if (!OFFLINE || !box) return;
+  clearTimeout(gbT); q = q.trim(); if (q.length < 3) { box.innerHTML = ""; return; }
+  gbT = setTimeout(async () => {
+    box.innerHTML = `<p class="offnote">Searching GBIF and the Catalogue of Life…</p>`;
+    const get = u => fetch(u).then(r => r.ok ? r.json() : Promise.reject()).catch(() => null);
+    const [sug, all, col] = await Promise.all([
+      get("https://api.gbif.org/v1/species/suggest?limit=8&q=" + encodeURIComponent(q)),
+      get("https://api.gbif.org/v1/species/search?limit=20&q=" + encodeURIComponent(q)),
+      get("https://api.checklistbank.org/dataset/3LR/nameusage/search?limit=10&q=" + encodeURIComponent(q))]);
+    const out = [], seen = new Set(), add = o => { const k = (o.name + "|" + o.status + "|" + o.src).toLowerCase(); if (o.name && !seen.has(k)) { seen.add(k); out.push(o); } };
+    (col && col.result || []).forEach(w => { const u = w.usage || {}, n = u.name || {}, cls = {}; (w.classification || []).forEach(c => { cls[String(c.rank || "").toLowerCase()] = c.name; });
+      const acc = u.accepted && u.accepted.name ? u.accepted.name.scientificName : "";
+      const id = "col:" + (u.id || w.id); TAXA[id] = { src: "Catalogue of Life", id: u.id || w.id, name: n.scientificName, status: lowStatus(u.status), accepted: acc || n.scientificName, cls, rank: n.rank };
+      add({ id, name: n.scientificName, rank: lowStatus(n.rank), status: lowStatus(u.status), family: cls.family, order: cls.order, src: "Catalogue of Life" }); });
+    (sug || []).forEach(t => add({ id: "gbif:" + t.key, name: t.canonicalName || t.scientificName, rank: lowStatus(t.rank), status: lowStatus(t.status), family: t.family, order: t.order, src: "GBIF Backbone" }));
+    const rest = (all && all.results || []).filter(t => t.datasetKey !== "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c");
+    for (const t of rest) add({ id: "gbif:" + t.key, name: t.canonicalName || t.scientificName, rank: lowStatus(t.rank), status: lowStatus(t.taxonomicStatus), family: t.family, order: t.order, src: await dsName(t.datasetKey) });
+    if ($("sugg-" + g) !== box) return;
+    const shown = out.filter(o => o.name.toLowerCase().includes(q.toLowerCase().split(/\s+/)[0])).slice(0, 10);
+    box.innerHTML = shown.length ? shown.map(o => `<button type="button" data-gbif="${g}|${esc(o.id)}"><i>${esc(o.name)}</i> <span>${esc(o.rank || "")}${o.status && o.status !== "accepted" ? ", " + esc(o.status) : ""}${o.family ? " · " + esc(o.family) : ""}${o.order ? ", " + esc(o.order) : ""} · ${esc(o.src)}</span></button>`).join("")
+      + `<button type="button" class="ghost" data-gbifclose="${g}">Keep the name as typed</button>`
+      : `<p class="offnote">${sug || all || col ? `No checklist match for “${esc(q)}”. The name is kept as typed.` : "Couldn't reach GBIF or the Catalogue of Life; the name is kept as typed."}</p>`;
+  }, 300);
+}
+async function gbifPick(g, ref) {
+  const st = study(), box = $("sugg-" + g); box.innerHTML = `<p class="offnote">Matching…</p>`;
+  const [kind, ...rest] = ref.split(":"), key = rest.join(":");
+  try {
+    let up;
+    if (kind === "col") {
+      const t = TAXA[ref]; if (!t) throw 0; const c = t.cls, accParts = String(t.accepted || "").split(/\s+/);
+      up = { sciName: t.name, class: c.class || "", order: c.order || "", family: c.family || "", genus: c.genus || accParts[0] || "", species: accParts.length > 1 ? accParts.slice(1).join(" ") : "",
+        gbifKey: String(t.id), acceptedName: t.accepted, taxonSource: "Catalogue of Life",
+        gbifStatus: t.status === "accepted" ? "accepted name" : /synonym/.test(t.status) ? `synonym; accepted name is ${t.accepted}` : t.status || "matched" };
+    } else {
+      const get = async k => { const r = await fetch("https://api.gbif.org/v1/species/" + encodeURIComponent(k)); if (!r.ok) throw 0; return r.json(); };
+      const t = await get(key), acc = t.acceptedKey && t.acceptedKey !== t.key ? await get(t.acceptedKey) : t;
+      const status = String(t.taxonomicStatus || "").toUpperCase(), accName = acc.canonicalName || acc.scientificName || "";
+      up = { sciName: t.canonicalName || t.scientificName, class: acc.class || "", order: acc.order || "", family: acc.family || "", genus: acc.genus || accName.split(" ")[0] || "",
+        species: acc.species ? acc.species.split(" ").slice(1).join(" ") : accName.split(" ").slice(1).join(" "), gbifKey: String(acc.key || key), acceptedName: accName,
+        taxonSource: t.datasetKey ? await dsName(t.datasetKey) : "GBIF",
+        gbifStatus: status === "ACCEPTED" ? "accepted name" : status === "DOUBTFUL" ? "doubtful" : status.includes("SYNONYM") ? `synonym; accepted name is ${accName}` : status.toLowerCase() || "matched" };
+    }
+    st.meta = Object.assign({}, st.meta); st.meta[g] = Object.assign({}, st.meta[g], up); put("studies", st);
+    box.innerHTML = ""; renderMeta(true); refreshPhotos();
+  } catch (e) { box.innerHTML = `<p class="offnote">Couldn't fetch that record; the name is kept as typed.</p>`; }
+}
+
+/* ---------- taxon photos: shown only, never saved (offline copy) ---------- */
+const PHOTO = {}; // "Genus species" -> { state, list, i }
+const taxonQ = (st, g) => { const x = ((st && st.meta) || {})[g] || {}; return [x.genus, x.species].filter(Boolean).join(" ").trim(); };
+function photoFor(st, g) { const q = taxonQ(st, g), c = q && PHOTO[q]; return c && c.list ? c.list[c.i] || null : null; }
+function ensurePhoto(st, g) {
+  if (!OFFLINE) return; const q = taxonQ(st, g); if (!q || PHOTO[q]) return;
+  PHOTO[q] = { state: "loading", list: null, i: 0 };
+  fetch("https://api.inaturalist.org/v1/taxa?q=" + encodeURIComponent(q) + "&per_page=10").then(r => r.ok ? r.json() : Promise.reject())
+    .then(j => { PHOTO[q] = { state: "done", i: 0, list: (j.results || []).filter(t => t.default_photo && t.default_photo.license_code && /^https:\/\//.test(t.default_photo.medium_url || "")) }; })
+    .catch(() => { PHOTO[q] = { state: "error", list: [], i: 0 }; })
+    .finally(refreshPhotos);
+}
+function refreshPhotos() { const st = study(); if (!st) return; ["l1", "l2"].forEach(g => { const el = $("photo-" + g); if (el) el.innerHTML = photoHTML(st, g); }); updateLive(); }
+function photoHTML(st, g) {
+  if (!OFFLINE) return "";
+  const q = taxonQ(st, g); if (!q) return `<p class="offnote">Fill in genus and species to see a photo from iNaturalist (shown for reference, not saved).</p>`;
+  ensurePhoto(st, g);
+  const c = PHOTO[q] || {}, t = photoFor(st, g);
+  if (c.state === "loading") return `<p class="offnote">Looking for a photo of ${esc(q)}…</p>`;
+  if (c.state === "error") return `<p class="offnote">Couldn't reach iNaturalist for a photo of ${esc(q)}.</p>`;
+  if (!t) return `<p class="offnote">${c.list && c.list.length ? "No more matches with an openly licensed photo." : `No openly licensed photo of ${esc(q)} on iNaturalist.`}</p>${c.list && c.list.length ? `<div class="row"><button data-inatreset="${esc(q)}">Back to the first match</button></div>` : ""}`;
+  const dp = t.default_photo;
+  return `<figure><img class="tx" src="${esc(dp.medium_url)}" alt="Photo of ${esc(t.name)}"><figcaption><b><i>${esc(t.name)}</i></b> (${esc(t.rank || "")}${t.iconic_taxon_name ? ", " + esc(t.iconic_taxon_name) : ""})<br>Photo ${esc(dp.attribution || "")} · ${esc(String(dp.license_code).toUpperCase())} · <a href="https://www.inaturalist.org/taxa/${encodeURIComponent(t.id)}" target="_blank" rel="noopener">iNaturalist</a><br>Shown for reference only; not saved.</figcaption></figure>
+    <div class="row"><button data-inatnext="${esc(q)}">Not the right one</button></div>`;
+}
+
+/* ---------- map picker (offline copy) ---------- */
+let LMAP = null, LMARK = null;
+function loadLeaflet() {
+  if (window.L) return Promise.resolve();
+  return new Promise((ok, bad) => {
+    const css = document.createElement("link"); css.rel = "stylesheet"; css.href = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"; document.head.appendChild(css);
+    const js = document.createElement("script"); js.src = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"; js.onload = ok; js.onerror = bad; document.head.appendChild(js);
+  });
+}
+async function openMap(g) {
+  S.mapFor = g; const st = study(), x = ((st.meta || {})[g]) || {}, [a, b] = names(st);
+  $("mapTitle").textContent = `Pick the sample location: ${g === "l1" ? a : b}`; $("mapBox").hidden = false;
+  $("mapStat").textContent = "Loading the map…";
+  try { await loadLeaflet(); } catch (e) { $("mapStat").textContent = "The map couldn't load. It needs an internet connection; you can still type the coordinates."; return; }
+  const la = +x.lat, lo = +x.lon, has = !!(x.lat && x.lon && isFinite(la) && isFinite(lo));
+  if (!LMAP) {
+    LMAP = L.map("mapEl", { worldCopyJump: true }).setView(has ? [la, lo] : [10, 20], has ? 9 : 2);
+    const esri = (svc, src) => L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/${svc}/MapServer/tile/{z}/{y}/{x}`,
+      { maxZoom: svc.includes("Gray") ? 16 : 19, attribution: `Tiles © <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, sources: ${src}` });
+    const layers = {
+      "Grey": esri("Canvas/World_Light_Gray_Base", "Esri, HERE, Garmin, OpenStreetMap contributors and the GIS user community"),
+      "Topographic": esri("World_Topo_Map", "Esri, HERE, Garmin, USGS, FAO, NPS, OpenStreetMap contributors and the GIS user community"),
+      "Satellite": esri("World_Imagery", "Esri, Maxar, Earthstar Geographics and the GIS user community") };
+    layers["Grey"].addTo(LMAP); L.control.layers(layers, null, { collapsed: false }).addTo(LMAP);
+    LMAP.on("click", e => pickPoint(e.latlng.lat, e.latlng.lng, "estimated from map"));
+  } else { LMAP.invalidateSize(); if (has) LMAP.setView([la, lo], 9); }
+  if (LMARK) { LMARK.remove(); LMARK = null; }
+  if (has) LMARK = L.marker([la, lo]).addTo(LMAP);
+  setTimeout(() => LMAP.invalidateSize(), 50);
+  $("mapStat").textContent = "Click the map where the sample came from, or search a place name. Everything filled in stays editable.";
+}
+async function pickPoint(lat, lon, source) {
+  const g = S.mapFor, st = study(); if (!g || !st) return;
+  lat = +(+lat).toFixed(5); lon = +((((+lon + 180) % 360) + 360) % 360 - 180).toFixed(5);
+  if (LMARK) LMARK.setLatLng([lat, lon]); else LMARK = L.marker([lat, lon]).addTo(LMAP);
+  const up = { lat: String(lat), lon: String(lon), coordSrc: source };
+  $("mapStat").textContent = `${lat}, ${lon}: looking up the place name and elevation…`;
+  const [rev, ele] = await Promise.allSettled([
+    fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&accept-language=en&lat=${lat}&lon=${lon}`).then(r => r.ok ? r.json() : Promise.reject()),
+    fetch(`https://api.open-meteo.com/v1/elevation?latitude=${lat}&longitude=${lon}`).then(r => r.ok ? r.json() : Promise.reject())]);
+  const got = [];
+  if (rev.status === "fulfilled" && rev.value && rev.value.address) {
+    const ad = rev.value.address, cc = String(ad.country_code || "").toUpperCase(), hit = (window.RIO_COUNTRIES || []).find(([c]) => c === cc);
+    if (hit) { up.country = hit[1]; up.countryOther = ""; } else if (ad.country) { up.country = "other"; up.countryOther = ad.country; }
+    const loc = ad.village || ad.town || ad.city || ad.municipality || ad.county || ad.state_district || ad.state;
+    if (loc) up.locality = loc; got.push("country", "place name");
+  } else if (rev.status === "fulfilled") got.push("no place name (open sea?)");
+  if (ele.status === "fulfilled" && ele.value && Array.isArray(ele.value.elevation) && isFinite(ele.value.elevation[0])) { up.elev = String(Math.round(ele.value.elevation[0])); got.push("elevation"); }
+  st.meta = Object.assign({}, st.meta); st.meta[g] = Object.assign({}, st.meta[g], up); put("studies", st); renderMeta(true);
+  $("mapStat").textContent = `Set ${lat}, ${lon}${got.length ? " with " + got.join(", ") : ""}${rev.status !== "fulfilled" || ele.status !== "fulfilled" ? ". Some lookups failed: fill those in by hand." : ". Check the fields, then press Done."}`;
+}
+async function mapSearch() {
+  const q = $("mapQ").value.trim(); if (!q || !LMAP) return;
+  $("mapStat").textContent = "Searching…";
+  try { const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=en&q=${encodeURIComponent(q)}`); const j = await r.json();
+    if (!j.length) { $("mapStat").textContent = "No place found with that name. Try adding the country."; return; }
+    LMAP.setView([+j[0].lat, +j[0].lon], 10); pickPoint(j[0].lat, j[0].lon, "estimated from place name");
+  } catch (e) { $("mapStat").textContent = "Search failed. Check your internet connection, or click the map instead."; }
+}
+
+/* ---------- reference tabs ---------- */
+const linkify = t => esc(t).replace(/https:\/\/[^\s<]+[^\s<.,)]/g, u => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+function bullets(text) {
+  const lines = String(text).split("\n").map(x => x.trim()).filter(Boolean);
+  return { head: lines[0], items: lines.slice(1).map(x => x.replace(/^•\s*/, "")) };
+}
+const HERE = ["Value section: choose how you enter C/H or U/S.", "Add an experimental setup at the top (asked once per setup).", "Component section.", "Direction section (Figure S2 helps).", "The report string on the label, e.g. 0.467 [C0024; D0003; T0010].", ""];
+function renderTab() {
+  const tab = S.tab || "start", P = $("tabPane");
+  document.querySelectorAll("#tabs [data-tab]").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === tab));
+  const I = RIO_DATA.intro || [];
+  if (tab === "start") {
+    const pre = I.slice(0, 2).map(bullets);
+    P.innerHTML = `<p style="max-width:70ch;margin:0">${linkify(pre[0] ? pre[0].head : "")}</p>
+      <ul style="max-width:80ch;font-size:15px">${pre[1] ? [pre[1].head, ...pre[1].items].map(x => `<li>${linkify(x.replace(/^•\s*/, ""))}</li>`).join("") : ""}</ul>
+      <div class="steps">${I.slice(2).map((t, i) => { const b = bullets(t); return `<div class="step"><h3>${esc(b.head)}</h3>${b.items.length ? `<ul>${b.items.map(x => `<li>${linkify(x)}</li>`).join("")}</ul>` : ""}${HERE[i] ? `<p class="here">In this tool: ${esc(HERE[i])}</p>` : ""}</div>`; }).join("")}</div>`;
+  }
+  if (tab === "glossary") P.innerHTML = `<dl class="gl2">${(RIO_DATA.glossary || []).map(g => `<dt>${esc(g.term)}</dt><dd>${esc(g.definition)}</dd>`).join("")}</dl>`;
+  if (tab === "figures") {
+    const F = window.RIO_FIGS || {};
+    const fig = (k, cap) => F[k] ? `<figure class="fig2" style="margin:0"><img src="${F[k]}" data-full="${k}" alt="${esc(cap)}" loading="lazy"><figcaption>${cap} <button class="ghost" data-full="${k}">Open full size</button></figcaption></figure>` : "";
+    P.innerHTML = `<div class="figs">${fig("fig3", "<b>Figure 3.</b> The three RIO domains: component, direction and context, from lowest to highest resolution.")}
+      <div class="figrow">${fig("figS1", "<b>Figure S1.</b> Component graphic: prezygotic barriers act between the two samples; postzygotic (F1) barriers act between F1 hybrids and the samples.")}
+      ${fig("figS2", "<b>Figure S2.</b> Direction graphic: which H/C or S/U values belong to interaction-outcome, individual-based and co-occurrence measurements.")}</div></div>`;
+  }
+  if (tab === "examples") renderExamples();
+}
+function renderExamples() {
+  const P = $("tabPane"), E = RIO_DATA.examples || [], q = (S.exQ || "").toLowerCase(), comp = S.exC || "";
+  const comps = [...new Set(E.map(e => e.component))].sort();
+  const hit = e => (!comp || e.component === comp) && (!q || [e.l1, e.l2, e.description, e.calc, e.component, e.direction, e.context, e.report].join(" ").toLowerCase().includes(q));
+  const groups = []; E.filter(hit).forEach(e => { const k = e.l1 + "|" + e.l2 + "|" + e.description; let g = groups.find(x => x.k === k); if (!g) groups.push(g = { k, e, rows: [] }); g.rows.push(e); });
+  const keep = document.activeElement && document.activeElement.id === "exQ";
+  P.innerHTML = `<div class="exbar"><label class="f">Search examples<input id="exQ" value="${esc(S.exQ || "")}" placeholder="e.g. pollen, mate, hybrid zone, D0004"></label>
+    <label class="f">Component<select id="exC"><option value="">All components</option>${comps.map(c => `<option${c === comp ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label></div>
+    ${!q && !comp || /diekei|henosepilachna/i.test(q) ? `<div class="exg"><div class="exhead"><h3><i>Henosepilachna diekei</i> host races: M-race × D-race and M-race × L-race</h3><button id="loadEx2">Open in the classifier</button></div>
+      <p class="defn">Two pairs of host races tested in the laboratory without host plants and in field cages with both host plants: host preference, mating, prehatching isolation and F1 larval survival, each estimated in both directions (${DIEKEI_N} estimates). M × D data from Maulana et al. (2026); M × L data from Matsubayashi et al. (2011) for the laboratory and Matsubayashi et al. (2013) for the field cages, with RI calculated in Maulana et al. (2026). Each estimate is entered as C and H with a bootstrap 95% CI (exact binomial for the no-choice host tests), re-computed from the authors' data and R script, so the CIs can differ slightly from the published ones by chance. Codes follow a corrected version of Table S15 in Maulana et al. (2026). Field-cage mating between M- and D-races is given both by male race (as in the paper) and by female race. Not one of the RIO paper's examples.</p>
+      ${[DIEKEI, DIEKEI.ml, DIEKEI.ml13].map(x => `<p class="defn">${esc(x.ref.replace(/ https:.*$/, ""))} <a href="https://doi.org/${x.doi}" target="_blank" rel="noopener">doi.org/${x.doi}</a></p>`).join("")}${diekeiRowsHTML()}</div>` : ""}
+    <p class="defn">${E.filter(hit).length} of ${E.length} estimates, from ${groups.length} stud${groups.length === 1 ? "y" : "ies"}. Each shows how RI was calculated and how it was coded. Open a study in the classifier to step through how each estimate is keyed, in practice mode.</p>
+    ${groups.map(g => `<div class="exg"><div class="exhead"><h3><i>${esc(g.e.l1)}</i> × <i>${esc(g.e.l2)}</i></h3><button data-exopen="${EXG.findIndex(x => x.k === g.k)}">Open in the classifier</button></div>
+      <p class="defn">${esc(g.e.description)}</p>${g.e.ref ? `<p class="defn">${esc(g.e.ref)} ${/^https:\/\//.test(g.e.doi) ? `<a href="${esc(g.e.doi)}" target="_blank" rel="noopener">${esc(g.e.doi.replace("https://", ""))}</a>` : ""}</p>` : ""}
+      ${g.rows.map(e => `<div class="ex"><span class="num">#${e.n}</span><pre>${esc(e.calc)}</pre><div><div class="rep2">${esc(e.report)}</div>
+        <div class="terms">${esc(e.component)} · ${esc(e.direction.split(" // ").pop())} · ${esc(e.context)}</div></div></div>`).join("")}</div>`).join("")}`;
+  if (keep) { const i = $("exQ"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+}
+
+/* ---------- study bar ---------- */
+function renderStudy() {
+  const st = study();
+  $("studySel").innerHTML = S.studies.length ? S.studies.map(s => `<option value="${esc(s.id)}"${s.id === S.studyId ? " selected" : ""}>${esc(s.name || s.ref || "Untitled study")}</option>`).join("") : `<option>No studies yet</option>`;
+  ["l1", "l2", "ref", "doi"].forEach(k => { const el = $(k); if (document.activeElement !== el) el.value = st ? st[k] || "" : ""; el.disabled = !st; });
+  if (document.activeElement !== $("sname")) $("sname").value = st ? st.name || "" : ""; $("sname").disabled = !st;
+  $("nameMode").textContent = st ? (st.nameManual ? "(edited)" : "(automatic)") : "";
+  $("nameAuto").disabled = !st || !st.nameManual; $("doiLook").disabled = !st;
+  $("studyMsg").textContent = studyMsg;
+  $("delStudy").disabled = !st;
+  $("delStudy").textContent = S.delArm === "study" ? "Click again to delete study and its rows" : "Delete study";
+  const [a, b] = names(st);
+  $("setups").innerHTML = !st ? "" : (st.setups || []).map(x => `<span class="chip"><b>${esc(x.name)}</b> <code>${esc(x.code)}</code> ${esc(R.term(x.code))}<button data-eds="${esc(x.id)}">Edit</button></span>`).join("")
+    + `<button id="addSetup">+ Add experimental setup</button>`;
+  renderSetupPanel();
+  renderMeta();
+}
+function renderSetupPanel() {
+  const P = $("setupPanel"), E = S.setupEdit, st = study();
+  if (!E || !st) { P.innerHTML = ""; return; }
+  const w = E.override ? { code: E.override, steps: [], done: true } : R.walk(R.contextNode, E.answers, names(st));
+  const node = !w.done ? R.contextNode(w.next || "start", names(st)) : null;
+  P.innerHTML = `<div class="panel">
+    <div class="sechead"><h3>${E.id ? "Edit" : "New"} setup: RI context</h3><button class="ghost" id="setupCancel">Cancel</button></div>
+    <label class="f" style="max-width:32em">Setup name<input id="setupName" value="${esc(E.name)}" placeholder="e.g. Field cage, both hosts present"></label>
+    ${keyBlock(w, node, "ctx", st)}
+    <details class="direct"><summary>Know the code already? Pick it directly</summary>
+      <select id="ctxDirect"><option value="">Choose a context term</option>${RIO_DATA.contexts.map(c => `<option value="${c.code}"${E.override === c.code ? " selected" : ""}>${c.code} ${esc(c.term)}</option>`).join("")}</select></details>
+    <div class="actions" style="margin-top:12px"><button class="pri" id="setupSave"${w.done && w.code ? "" : " disabled"}>Save setup</button>
+    ${E.id ? `<button class="ghost" id="setupDel">${S.delArm === "setup" ? "Click again to delete" : "Delete setup"}</button>` : ""}</div></div>`;
+}
+function keyBlock(w, node, tag, st) {
+  const trail = w.steps.length ? `<ol class="trail">${w.steps.map((s, i) => `<li><div>${esc(nameify(s.a, st))} <span>→ ${s.code}</span></div><button class="ghost" data-back="${tag}:${i}">Change</button></li>`).join("")}</ol>` : "";
+  if (node) return trail + `<p class="q">${esc(node.q)}</p>${node.help ? `<p class="help">${esc(node.help)}</p>` : ""}
+    <div class="opts">${node.opts.map((o, i) => `<button class="opt" data-ans="${tag}:${i}"><span class="k">${"abcdef"[i]}</span><span>${esc(nameify(o.label, st))}</span><code>${o.code}</code></button>`).join("")}</div>`;
+  const t = R.byCode[w.code];
+  return trail + (w.code ? `<div class="result"><span class="code">${w.code}</span><b>${esc(t.term)}</b><button class="ghost" data-reset="${tag}">Start over</button></div>
+    <p class="defn">${esc(nameify((t.definition || "").split(". ").slice(0, 2).join(". ").replace(/\.*$/, "") + ".", st))}</p>
+    ${t.notes ? `<p class="tnote"><b>RIO note:</b> ${esc(nameify(t.notes, st))}</p>` : ""}
+    <details class="direct"><summary>Full definition and example (Table ${tag === "ctx" ? "S4" : "S3"})</summary><p class="defn">${esc(nameify(t.definition || "", st))}</p>${t.example ? `<p class="defn"><b>Example:</b> ${esc(nameify(t.example, st))}</p>` : ""}</details>` : "");
+}
+
+/* ---------- builder ---------- */
+function renderBuilder() {
+  const st = study(), B = $("builder");
+  if (!st) { B.innerHTML = `<div class="empty"><h2 style="color:var(--ink)">Start with a study</h2><p>Name the two lineages, add the experimental setups once, then key out each estimate.</p>
+    <div class="row" style="justify-content:center"><button class="pri" id="newStudy2">New study</button><button id="loadEx">Practise on the <i>H. diekei</i> example</button><button data-goto="examples">Browse 41 worked examples</button></div>
+    <p style="margin-top:12px">Examples open in practice mode, separate from your database.</p></div>`; return; }
+  const [a, b] = names(st), cs = compState(), ds = dirState();
+  const cnode = !cs.done ? R.componentNode(cs.next || "start") : null;
+  const refs = cs.done && cs.code && !F.compOverride ? R.refinements(F.compRefine ? parentOf(F.compRefine) : cs.code) : [];
+  const sug = cs.done && cs.code ? R.suggestedType(cs.code) : null;
+  const setups = st.setups || [];
+  const modes = F.dirType === "cooccurrence" ? ["SU", "RI"] : ["HC", "choice", "props", "RI"];
+  if (!modes.includes(F.mode)) F.mode = modes[0];
+  const sym = F.dirType ? R.SYMBOLS[F.dirType] : null;
+  const ck = (role, s) => `<label class="ck"><input type="checkbox" data-grp="${role}" value="${s}"${F[role].includes(s) ? " checked" : ""}><span>${esc(R.groupLabel(s, F.dirType, role, [a, b]))} <code>${role === "C" && F.dirType === "cooccurrence" ? "U/S" : role}(${s})</code></span></label>`;
+  const parental = s => !/12|21/.test(s);
+  B.innerHTML = `
+  <div class="sec">
+    <div class="sechead"><h2>${F.id ? "Editing estimate" : "New estimate"}</h2>${F.id ? `<button class="ghost" id="cancelEdit">Cancel edit</button>` : ""}</div>
+    <div class="vals" style="grid-template-columns:repeat(auto-fit,minmax(14em,1fr))">
+      <label class="f">Experimental setup (sets RI context)<select id="setupSel">${setups.length ? `<option value="">Choose a setup</option>` + setups.map(x => `<option value="${esc(x.id)}"${F.setupId === x.id ? " selected" : ""}>${esc(x.name)} (${x.code})</option>`).join("") : `<option value="">Add a setup above first</option>`}</select></label>
+      <label class="f">Barrier / measure<input id="barrier" value="${esc(F.barrier)}" placeholder="e.g. habitat (sympatry-like)"></label>
+    </div>
+  </div>
+  <div class="sec">
+    <div class="sechead"><h2>Component</h2>${cs.done && cs.code ? `<span class="done">${cs.code} set</span>` : ""}</div>
+    ${keyBlock(cs, cnode, "comp", st)}
+    ${refs.length ? `<p class="q" style="margin-top:14px">Narrower term available. Measured in one sex, or one timescale?</p><div class="opts">${[{ code: null, term: "No, leave as is" }, ...refs].map(r => `<button class="opt" data-ref="${r.code || ""}"${(F.compRefine || null) === r.code ? ' style="border-color:var(--leaf)"' : ""}><span class="k">${(F.compRefine || null) === r.code ? "✓" : ""}</span><span>${esc(r.term)}</span><code>${r.code || ""}</code></button>`).join("")}</div>` : ""}
+    <details class="direct"><summary>Know the code already? Pick it directly</summary>
+      <select id="compDirect"><option value="">Choose a component term</option>${RIO_DATA.components.map(c => `<option value="${c.code}"${F.compOverride === c.code ? " selected" : ""}>${c.code} ${esc(c.term)}</option>`).join("")}</select></details>
+  </div>
+  <div class="sec">
+    <div class="sechead"><h2>Direction</h2>${ds ? `<span class="done">${ds.code} set</span>` : ""}</div>
+    <p class="q">What kind of measurement is it?</p>
+    <div class="types">${TYPES.map(t => `<button class="type${F.dirType === t.k ? " sel" : ""}" data-type="${t.k}"><b>${t.t}</b><small>${t.d}</small>${sug === t.k ? `<span class="sug">Usual for this component</span>` : ""}</button>`).join("")}</div>
+    ${sym ? `<p class="help" style="margin-top:14px">${F.dirType === "cooccurrence" ? "Tick whose distribution was measured relative to whom. U is the part not shared, S the part shared." : "Tick every group that went into C (the non-hybrid, within-lineage value) and into H (the hybrid or between-lineage value). Pooled groups: tick several."} <button class="ghost" data-goto="figures" style="min-height:32px;padding:2px 6px">See Figure S2</button></p>
+    <div class="groups${F.dirType === "cooccurrence" ? " one" : ""}">
+      <div class="gl"><h4>${F.dirType === "cooccurrence" ? "Distribution(s)" : "C value from"}</h4>${sym.C.map(s => ck("C", s)).join("")}</div>
+      ${sym.H ? `<div class="gl"><h4>H value from</h4>${sym.H.filter(parental).map(s => ck("H", s)).join("")}${sym.H.some(s => !parental(s)) ? `<p class="grp-sub">F1 hybrids${F.dirType === "interaction" ? " (prezygotic tests only)" : ""}</p>` + sym.H.filter(s => !parental(s)).map(s => ck("H", s)).join("") : ""}</div>` : ""}
+    </div>
+    ${ds ? `<div class="result" style="margin-top:12px"><span class="code">${ds.code}</span><b>${esc(nameify(ds.term.split(" // ").slice(1).join(" · ") || ds.term, st))}</b></div><p class="defn">${esc(nameify(ds.interpretation, st))}</p>${ds.exact ? "" : `<p class="warn">No RIO term matches this exact combination of groups, so the coarser term is used. Check the ticks.</p>`}` : ""}
+    <div class="row" style="margin-top:10px"><button id="mirror"${F.C.length ? "" : " disabled"}>Mirror: swap ${esc(a)} ↔ ${esc(b)}</button></div>` : ""}
+  </div>
+  <div class="sec">
+    <div class="sechead"><h2>Value</h2></div>
+    <label class="f" style="max-width:20em">Data you have<select id="mode">${modes.map(m => `<option value="${m}"${F.mode === m ? " selected" : ""}>${MODES[m]}</option>`).join("")}</select></label>
+    <div class="vals" id="valIn">${valInputs(st)}</div>
+    <div class="calc" id="calc"></div>
+    <label class="f" style="margin-top:12px">Notes (assumptions, where values came from)<textarea id="notes">${esc(F.notes)}</textarea></label>
+  </div>
+  <div class="actions">
+    <button class="pri" id="save">${F.id ? "Update estimate" : "Save estimate"}</button>
+    ${F.id ? "" : `<button id="saveMirror">Save, then key the mirrored estimate</button>`}
+    <button class="ghost" id="clear">Clear form</button>
+  </div>`;
+  updateLive();
+}
+function parentOf(code) { const p = R.byCode[code].path.split(" < ").slice(0, -1).join(" < "); return (RIO_DATA.components.find(c => c.path === p) || {}).code; }
+function valInputs(st) {
+  const [a, b] = names(st), v = F.v, inp = (k, l, ph) => `<label class="f">${l}<input inputmode="decimal" data-v="${k}" value="${esc(v[k] ?? "")}" placeholder="${ph || ""}"></label>`;
+  const ci = inp("lo", "CI low (optional)") + inp("hi", "CI high (optional)");
+  if (F.mode === "HC") return inp("C", "C (non-hybrid)", "e.g. 0.61") + inp("H", "H (hybrid / between)", "e.g. 0.22") + ci;
+  if (F.mode === "SU") return inp("U", "U (not shared)") + inp("S", "S (shared)") + ci;
+  if (F.mode === "RI") return inp("RI", "RI value") + ci;
+  if (F.mode === "choice") return inp("k", "Within-lineage choices (k)", "e.g. 33") + inp("n", "Trials (n)", "e.g. 37");
+  return inp("kC", "C: successes", "e.g. 40") + inp("nC", "C: total") + inp("kH", "H: successes", "e.g. 12") + inp("nH", "H: total");
+}
+
+/* ---------- live label ---------- */
+function updateLive() {
+  const st = study(), cs = compState(), ds = dirState(), su = setupOf(F.setupId), r = compute(), [a, b] = names(st);
+  const calc = $("calc");
+  if (calc) calc.textContent = isFinite(r.RI) ? `${r.method}${isFinite(r.a) && isFinite(r.b) ? ` · ${r.kind === "SU" ? "U" : "C"} = ${R.fmt(r.a)}, ${r.kind === "SU" ? "S" : "H"} = ${R.fmt(r.b)}` : ""}` : (F.mode === "choice" ? "Enter k and n: C = k/n, H = (n − k)/n and the CI is exact binomial." : F.mode === "props" ? "Enter counts for both groups: the CI is a 5000-rep parametric bootstrap." : "");
+  const c = cs.done ? cs.code : null, d = ds ? ds.code : null, t = su ? su.code : null;
+  const dom = (n, code) => `<div class="dom"><span class="t">${n}</span><span class="v${code ? "" : " none"}">${code ? `<code>${code}</code> ${esc(nameify(n === "Direction" ? R.term(code).split(" // ").slice(1).join(" · ") || R.term(code) : R.term(code), st))}` : "not keyed yet"}</span></div>`;
+  const focal = d ? focalOf(d) : 0;
+  const ph = !OFFLINE || !st ? "" : ["l1", "l2"].map((g, i) => { ensurePhoto(st, g); const t = photoFor(st, g); return t ? `<figure title="Photo ${esc(t.default_photo.attribution || "")}, iNaturalist (not saved)"><img class="tx" src="${esc(t.default_photo.medium_url)}" alt=""><span>${esc([a, b][i])}</span></figure>` : ""; }).join("");
+  $("label").innerHTML = `<div class="pair">${esc(a)} × ${esc(b)}</div>${ph ? `<div class="thumbs">${ph}</div>` : ""}
+    <div class="meta">${esc(F.barrier || "Barrier not named")}${su ? " · " + esc(su.name) : ""}${focal ? ` · isolation of ${esc(focal === 1 ? a : b)}` : ""}</div>
+    ${seqHTML(c)}
+    <div class="ri">${isFinite(r.RI) ? R.fmt(r.RI) : "–"}</div>
+    <div class="ci">${isFinite(r.lo) && isFinite(r.hi) ? `95% CI ${R.fmt(r.lo)} to ${R.fmt(r.hi)}` : "No CI"}</div>
+    <div class="rep">${esc((isFinite(r.RI) ? R.fmt(r.RI) : "RI") + ` [${c || "C····"}; ${d || "D····"}; ${t || "T····"}]`)}</div>
+    ${dom("Component", c)}${dom("Direction", d)}${dom("Context", t)}`;
+  const sv = $("save"); if (sv) sv.disabled = !(c && d && t && isFinite(r.RI));
+  const sm = $("saveMirror"); if (sm) sm.disabled = !(c && d && t && isFinite(r.RI));
+}
+
+/* ---------- table ---------- */
+function rowsInScope() { return S.estimates.filter(e => S.scope === "all" || e.studyId === S.studyId); }
+function renderTable() {
+  renderBackup(); renderAgree(); try { drawPlot(); } catch (e) { console.error(e); }
+  const rows = rowsInScope(), T = $("table");
+  $("dbsum").textContent = `${S.estimates.length} estimate${S.estimates.length === 1 ? "" : "s"} in ${S.studies.length} stud${S.studies.length === 1 ? "y" : "ies"}`;
+  if (!rows.length) { T.innerHTML = `<div class="empty">No estimates coded ${S.scope === "all" ? "yet" : "for this study yet"}. Save one above and it appears here.</div>`; return; }
+  const showCoder = rows.some(e => e.coder);
+  T.innerHTML = `<div class="scroll"><table class="stack"><thead><tr>${S.scope === "all" ? "<th>Study</th>" : ""}${showCoder ? "<th>Coder</th>" : ""}<th>Setup</th><th>Barrier</th><th>Isolation of</th><th style="text-align:right">RI</th><th style="text-align:right">95% CI</th><th>RIO codes and terms</th><th></th></tr></thead><tbody>${rows.map(e => {
+    const st = S.studies.find(s => s.id === e.studyId), su = setupOf(e.setupId, st), [a, b] = names(st), f = focalOf(e.dirCode);
+    return `<tr class="${F.id === e.id ? "edit" : ""}">${S.scope === "all" ? `<td data-l="Study" title="${esc(st && st.ref ? st.ref : "")}">${esc(st ? st.name || st.ref : "?")}</td>` : ""}${showCoder ? `<td data-l="Coder">${esc(e.coder || "")}${e.editedBy ? `<div class="terms">edited by ${esc(e.editedBy)}</div>` : ""}</td>` : ""}<td data-l="Setup">${esc(su ? su.name : "?")}</td><td data-l="Barrier">${esc(e.barrier)}</td><td data-l="Isolation of">${esc(f === 1 ? a : f === 2 ? b : "both")}</td>
+      <td class="n" data-l="RI">${R.fmt(e.RI)}</td><td class="n" data-l="95% CI">${isFinite(e.lo) && e.lo !== null ? `${R.fmt(e.lo)} to ${R.fmt(e.hi)}` : ""}</td><td data-l="RIO codes"><code>${esc(e.compCode)}; ${esc(e.dirCode)}; ${esc(su ? su.code : "?")}</code><div class="terms">${esc(R.term(e.compCode))} · ${esc(nameify(dirShort(e.dirCode), st))} · ${esc(su ? R.term(su.code) : "")}</div></td>
+      <td><div class="row" style="flex-wrap:nowrap;justify-content:end"><button data-edit="${esc(e.id)}">Edit</button><button class="ghost" data-del="${esc(e.id)}">${S.delArm === e.id ? "Sure?" : "Delete"}</button></div></td></tr>`; }).join("")}</tbody></table></div>`;
+}
+function csvRows(rows) {
+  const head = ["study", "reference", "doi", "lineage_1", "lineage_2", "setup", "barrier", "coder", "edited_by", "isolation_of", "isolation_of_lineage", "RI", "CI_low", "CI_high", "CI_method", "value_type", "C_or_U", "H_or_S",
+    "RIO_component_code", "RIO_component_term", "RIO_direction_code", "RIO_direction_term", "RIO_context_code", "RIO_context_term", "RIO_report",
+    "barrier_stage", "prezygotic_postzygotic", "direction_type", "C_groups", "H_groups", "component_key_answers", "context_key_answers", "notes", "RIO_version", "tool_version", "id", ...metaCols()];
+  const q = x => { x = x == null || (typeof x === "number" && !isFinite(x)) ? "" : String(x); return /[",\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x; };
+  const out = [head.join(",")];
+  rows.forEach(e => { const st = S.studies.find(s => s.id === e.studyId) || {}, su = setupOf(e.setupId, st) || {}, [a, b] = names(st), f = focalOf(e.dirCode);
+    out.push([st.name, st.ref, st.doi, a, b, su.name, e.barrier, e.coder, e.editedBy, f === 1 ? a : f === 2 ? b : "both", f || "both", e.RI, e.lo, e.hi, e.method, e.kind, e.a, e.b,
+      e.compCode, R.term(e.compCode), e.dirCode, R.term(e.dirCode), su.code, R.term(su.code), R.report(e.RI, e.compCode, e.dirCode, su.code),
+      R.stageLabel(e.compCode), R.prePost(e.compCode), e.dirType, (e.C || []).join(" & "), (e.H || []).join(" & "), (e.compSteps || (e.compAnswers && e.compAnswers.length ? R.walk(R.componentNode, e.compAnswers).steps.map(x => x.a) : [])).join(" > "), (su.steps || (su.answers && su.answers.length ? R.walk(R.contextNode, su.answers, [a, b]).steps.map(x => x.a) : [])).join(" > "), e.notes, RIO_DATA.version, TOOL_VERSION, e.id, ...metaVals(st)].map(q).join(",")); });
+  return out.join("\n");
+}
+function twoCol(rows) {
+  const out = ["Setup\tRI barrier\tRIO codes (lineage I)\tRIO codes (lineage II)"], groups = new Map();
+  rows.forEach(e => { const k = e.studyId + "|" + e.setupId + "|" + e.barrier; if (!groups.has(k)) groups.set(k, { e, l: [[], []] }); const f = focalOf(e.dirCode); groups.get(k).l[f === 2 ? 1 : 0].push(e); });
+  let lastSt = null;
+  groups.forEach(({ e, l }) => { const st = S.studies.find(s => s.id === e.studyId) || {}, su = setupOf(e.setupId, st) || {};
+    if (st.id !== lastSt) { out.push(`${names(st)[0]} × ${names(st)[1]}`); lastSt = st.id; }
+    for (let i = 0; i < Math.max(l[0].length, l[1].length); i++) { const g = x => x ? R.report(x.RI, x.compCode, x.dirCode, su.code) : "";
+      out.push([su.name, e.barrier, g(l[0][i]), g(l[1][i])].join("\t")); } });
+  return out.join("\n");
+}
+function parseCSV(text) {
+  const rows = []; let row = [], f = "", q = false;
+  for (let i = 0; i < text.length; i++) { const ch = text[i];
+    if (q) { if (ch === '"' && text[i + 1] === '"') { f += '"'; i++; } else if (ch === '"') q = false; else f += ch; }
+    else if (ch === '"') q = true; else if (ch === ",") { row.push(f); f = ""; } else if (ch === "\n" || ch === "\r") { if (ch === "\r" && text[i + 1] === "\n") i++; row.push(f); rows.push(row); row = []; f = ""; } else f += ch; }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  const h = rows.shift() || []; return rows.filter(r => r.length > 1).map(r => Object.fromEntries(h.map((k, i) => [k, r[i] ?? ""])));
+}
+const dupKey = (st, su, e) => [st.name, st.l1, st.l2, su.name, String(e.barrier || "").trim().toLowerCase(), e.dirCode, e.coder || "", R.fmt(e.RI)].join("|");
+async function importCSV(text, tally) {
+  const recs = parseCSV(text), seen = new Set(S.estimates.map(e => { const st = S.studies.find(s => s.id === e.studyId) || {}; return dupKey(st, setupOf(e.setupId, st) || {}, e); }));
+  for (const r of recs) {
+    if (!r.RIO_component_code || !r.RIO_direction_code) { tally.bad++; continue; }
+    let st = S.studies.find(s => (s.name || "") === (r.study || "") && s.l1 === r.lineage_1 && s.l2 === r.lineage_2);
+    const isNew = !st;
+    if (!st) st = { id: uid(), name: r.study || r.reference || "Imported study", nameManual: true, ref: r.reference || "", doi: r.doi || "", l1: r.lineage_1, l2: r.lineage_2, setups: [],
+      meta: { l1: Object.fromEntries([...META_LIN.map(([id]) => [id, r["l1_" + id] || ""]), ...META_INFO.map(([id, c]) => [id, r["l1_" + c] || r["l1_" + c.replace("taxon_id", "gbif_key").replace("taxon_status", "gbif_status")] || ""])]), l2: Object.fromEntries([...META_LIN.map(([id]) => [id, r["l2_" + id] || ""]), ...META_INFO.map(([id, c]) => [id, r["l2_" + c] || r["l2_" + c.replace("taxon_id", "gbif_key").replace("taxon_status", "gbif_status")] || ""])]), pair: Object.fromEntries(META_PAIR.map(([id]) => [id, r["pair_" + id] || ""])), study: Object.fromEntries(META_STUDY.map(([id]) => [id, r[STUDY_COLS[id]] || ""])) } };
+    let su = st.setups.find(x => x.name === r.setup && x.code === r.RIO_context_code), newSu = !su;
+    if (!su) { const ans = R.findLeaf(R.contextNode, r.RIO_context_code, [st.l1, st.l2]);
+      su = { id: uid(), name: r.setup || r.RIO_context_code, code: r.RIO_context_code, answers: ans || [], steps: ans ? R.walk(R.contextNode, ans, [st.l1, st.l2]).steps.map(x => x.a) : (r.context_key_answers ? r.context_key_answers.split(" > ") : []) }; }
+    const num = x => (x === "" || x == null ? null : +x), a = num(r.C_or_U), b = num(r.H_or_S), kind = r.value_type === "SU" ? "SU" : "HC";
+    const cp = R.componentPath(r.RIO_component_code), has = a !== null && b !== null;
+    const e = { id: uid(), studyId: st.id, setupId: su.id, barrier: r.barrier, notes: r.notes, coder: r.coder || "", editedBy: r.edited_by || "",
+      RI: num(r.RI), lo: num(r.CI_low), hi: num(r.CI_high), method: r.CI_method, kind, a, b, compCode: r.RIO_component_code,
+      compOverride: cp ? null : r.RIO_component_code, compAnswers: cp ? cp.answers : [], compRefine: cp ? cp.refine : null,
+      dirType: r.direction_type || null, C: r.C_groups ? r.C_groups.split(" & ") : [], H: r.H_groups ? r.H_groups.split(" & ") : [], dirCode: r.RIO_direction_code,
+      mode: has ? kind : "RI", v: Object.assign(has ? (kind === "SU" ? { U: String(a), S: String(b) } : { C: String(a), H: String(b) }) : { RI: r.RI }, { lo: r.CI_low, hi: r.CI_high }), created: Date.now() + tally.n };
+    const k = dupKey(st, su, e);
+    if (seen.has(k)) { tally.dup++; continue; }
+    seen.add(k);
+    if (isNew) S.studies.push(st);
+    if (newSu) st.setups.push(su);
+    await put("studies", st); await put("estimates", e); tally.n++;
+  }
+}
+async function importFiles(files) {
+  const tally = { n: 0, dup: 0, bad: 0 };
+  for (const f of files) await importCSV(await f.text(), tally);
+  toast(`Imported ${tally.n} estimate${tally.n === 1 ? "" : "s"} from ${files.length} file${files.length === 1 ? "" : "s"}${tally.dup ? `; skipped ${tally.dup} duplicate${tally.dup === 1 ? "" : "s"}` : ""}${tally.bad ? `; ${tally.bad} row${tally.bad === 1 ? "" : "s"} without codes ignored` : ""}`);
+  renderAll();
+}
+
+/* ---------- agreement between coders ---------- */
+function agreement() {
+  const groups = new Map();
+  S.estimates.forEach(e => { if (!e.coder) return; const st = S.studies.find(s => s.id === e.studyId); if (!st) return; const su = setupOf(e.setupId, st) || {};
+    const k = [st.id, (su.name || "").trim().toLowerCase(), String(e.barrier || "").trim().toLowerCase(), focalOf(e.dirCode)].join("|");
+    if (!groups.has(k)) groups.set(k, { st, su, e, by: new Map() }); const g = groups.get(k); if (!g.by.has(e.coder)) g.by.set(e.coder, { e, T: su.code }); });
+  const cmp = [...groups.values()].filter(g => g.by.size > 1);
+  const same = (g, f) => new Set([...g.by.values()].map(f)).size === 1;
+  const res = cmp.map(g => ({ g, C: same(g, x => x.e.compCode), D: same(g, x => x.e.dirCode), T: same(g, x => x.T), RI: same(g, x => R.fmt(x.e.RI, 3)) }));
+  return { coders: [...new Set(S.estimates.map(e => e.coder).filter(Boolean))], res };
+}
+function renderAgree() {
+  const A = $("agree"); if (!A) return;
+  const { coders, res } = agreement();
+  if (coders.length < 2) { A.innerHTML = ""; return; }
+  if (!S.showAgree) { A.innerHTML = `<div class="bk"><p>${coders.length} coders in this database: ${esc(coders.join(", "))}.</p><button id="agreeBtn">Compare coders</button></div>`; return; }
+  const pc = f => res.length ? Math.round(100 * res.filter(r => r[f]).length / res.length) + "%" : "–";
+  const bad = res.filter(r => !(r.C && r.D && r.T && r.RI));
+  const cell = (r, x, f, v) => r[f] ? esc(v) : `<span class="diff">${esc(v)}</span>`;
+  A.innerHTML = `<div class="agree"><div class="sechead"><h3>Agreement between coders</h3><button class="ghost" id="agreeBtn">Hide</button></div>
+    <p class="defn" style="margin-top:0">${res.length} estimate${res.length === 1 ? "" : "s"} coded by two or more people. Estimates are matched by study, setup name, barrier name and isolated lineage, so coders should use the same setup and barrier names.</p>
+    <div class="kpis"><div><b>${pc("C")}</b>component</div><div><b>${pc("D")}</b>direction</div><div><b>${pc("T")}</b>context</div><div><b>${pc("RI")}</b>RI value (3 d.p.)</div></div>
+    ${bad.length ? `<div class="scroll"><table><thead><tr><th>Study</th><th>Setup</th><th>Barrier</th><th>Coder</th><th>RIO codes</th><th style="text-align:right">RI</th></tr></thead><tbody>${bad.map(r =>
+      [...r.g.by.entries()].map(([c, x], i) => `<tr>${i ? "<td></td><td></td><td></td>" : `<td>${esc(r.g.st.name)}</td><td>${esc(r.g.su.name || "")}</td><td>${esc(r.g.e.barrier)}</td>`}<td>${esc(c)}</td>
+        <td><code>${cell(r, x, "C", x.e.compCode)}; ${cell(r, x, "D", x.e.dirCode)}; ${cell(r, x, "T", x.T)}</code></td><td class="n">${cell(r, x, "RI", R.fmt(x.e.RI))}</td></tr>`).join("")).join("")}</tbody></table></div>`
+      : `<p>No disagreements: every matched estimate has the same codes and RI.</p>`}</div>`;
+}
+
+/* ---------- actions ---------- */
+async function saveEstimate(thenMirror) {
+  if (!S.practice && !S.coder) { toast("Add your name (coder) at the top first, so estimates can be traced"); $("coder").focus(); return; }
+  const cs = compState(), ds = dirState(), r = compute(), st = study(), old = S.estimates.find(x => x.id === F.id);
+  const e = { id: F.id || uid(), studyId: st.id, setupId: F.setupId, barrier: F.barrier, notes: F.notes, RI: r.RI, lo: isFinite(r.lo) ? r.lo : null, hi: isFinite(r.hi) ? r.hi : null, method: r.method,
+    kind: r.kind, a: isFinite(r.a) ? r.a : null, b: isFinite(r.b) ? r.b : null, compCode: cs.code, compOverride: F.compOverride, compAnswers: F.compAnswers, compRefine: F.compRefine,
+    compSteps: cs.steps.map(s => nameify(s.a, st)), dirType: F.dirType, C: F.C, H: F.H, dirCode: ds.code, mode: F.mode, v: F.v,
+    created: (old || {}).created || Date.now(), coder: (old && old.coder) || S.coder || "",
+    editedBy: old && old.coder && S.coder && old.coder !== S.coder ? S.coder : (old && old.editedBy) || "" };
+  await put("estimates", e);
+  toast(F.id ? "Estimate updated" : `Saved: ${R.report(e.RI, e.compCode, e.dirCode, setupOf(e.setupId).code)}`);
+  F = thenMirror ? blankForm({ setupId: F.setupId, barrier: F.barrier, compAnswers: F.compAnswers, compRefine: F.compRefine, compOverride: F.compOverride, dirType: F.dirType, C: R.mirror(F.C), H: R.mirror(F.H), mode: F.mode })
+                 : blankForm({ setupId: F.setupId });
+  renderBuilder(); renderTable();
+}
+const DIEKEI = {
+  short: "Maulana et al. 2026",
+  ref: "Maulana, A., Matsubayashi, K. W., Fujiyama, N., Atmowidi, T., & Kahono, S. (2026). The evolution of reproductive isolation beyond a strong first barrier in speciation between micro-allopatric host races of a phytophagous ladybird beetle, Henosepilachna diekei. Ecology and Evolution, 16(7), e74046. https://doi.org/10.1002/ece3.74046",
+  doi: "10.1002/ece3.74046",
+  ml: { short: "Matsubayashi et al. 2011", doi: "10.1111/j.1420-9101.2011.02274.x",
+    data: "not stated", ref: "Matsubayashi, K. W., Kahono, S., & Katakura, H. (2011). Divergent host plant specialization as the critical driving force in speciation between populations of a phytophagous ladybird beetle. Journal of Evolutionary Biology, 24(7), 1421–1432. https://doi.org/10.1111/j.1420-9101.2011.02274.x" },
+  ml13: { short: "Matsubayashi et al. 2013", doi: "10.1111/bij.12150", data: "not stated",
+    ref: "Matsubayashi, K. W., Kahono, S., & Katakura, H. (2013). Divergent host plant preference causes assortative mating between sympatric host races of the ladybird beetle, Henosepilachna diekei. Biological Journal of the Linnean Society, 110, 606–614. https://doi.org/10.1111/bij.12150" },
+  data: "deposited in a repository", dataLink: "https://github.com/diekei/2026_EE_diekei_dicliptera_speciation",
+  // [setup, barrier label, direction key, RI for lineage 1 (M-race), RI for lineage 2]
+  pairs: [
+    { id: "ex-diekei", l2: "H. diekei (D-race)", short2: "D-race", src: "main", rows: [
+      ["lab", "habitat", "habitat", 1, 1], ["lab", "sexual", "sexual_f", 0.6364, 0.2], ["lab", "prehatching", "prehatching", 0.002, 0.4888], ["lab", "hybrid inviability", "hybrid inviability", 0.2109, 0.5362],
+      ["cage", "habitat (sympatry-like)", "habitat", 0.8879, 0.9459], ["cage", "habitat (parapatry-like)", "habitat", 0.9887, 0.9497],
+      ["cage", "sexual (sympatry-like, male-based)", "sexual_m", 0.75, 1], ["cage", "sexual (parapatry-like, male-based)", "sexual_m", 0.8182, 0.8333],
+      ["cage", "sexual (sympatry-like, female-based)", "sexual_f", 1, 0.6667], ["cage", "sexual (parapatry-like, female-based)", "sexual_f", 0.8182, 0.8333]] },
+    { id: "ex-diekei-ml", l2: "H. diekei (L-race)", short2: "L-race", src: "ml", rows: [
+      ["lab", "habitat", "habitat", 1, 1], ["lab", "sexual", "sexual_f", -0.0803, 0.0194], ["lab", "prehatching", "prehatching", 0.0147, -0.0265], ["lab", "hybrid inviability", "hybrid inviability", -0.0078, 0.0125]] },
+    { id: "ex-diekei-ml13", l2: "H. diekei (L-race)", short2: "L-race", src: "ml13", rows: [
+      ["cage", "habitat (sympatry-like)", "habitat", 0.9901, 1], ["cage", "habitat (parapatry-like)", "habitat", 0.9301, 0.9815],
+      ["cage", "sexual (sympatry-like)", "sexual_f", 0.8824, 0.7647], ["cage", "sexual (parapatry-like)", "sexual_f", 1, 1]] }],
+  comp: { habitat: [0, 1, 0, 0], sexual_f: [0, 2, 1, 1], sexual_m: [0, 2, 1, 1], prehatching: [2], "hybrid inviability": [1, 0, 0] },
+  dir: { habitat: ["individual", ["11"], ["11"]], sexual_f: ["interaction", ["11x11"], ["11x22"]], sexual_m: ["interaction", ["11x11"], ["22x11"]],
+    prehatching: ["individual", ["11"], ["12"]], "hybrid inviability": ["individual", ["11"], ["12"]] },
+  // C, H and 95% CIs re-computed from the authors' data and R script (dk/diekei_inputs.py); key: pair id|setup|barrier|lineage
+  inputs: {"ex-diekei|lab|habitat|1":{"n":37,"c":"M-race beetles choosing Mikania: 37 of 37","h":"M-race beetles choosing Dicliptera: 0 of 37"},"ex-diekei|lab|habitat|2":{"n":92,"c":"D-race beetles choosing Dicliptera: 92 of 92","h":"D-race beetles choosing Mikania: 0 of 92"},"ex-diekei|lab|sexual|1":{"C":18.0,"H":4.0,"lo":0.2727,"hi":0.9091,"how":"bootstrap of mating outcomes","c":"M-race females mating with M-race males: 18","h":"M-race females mating with D-race males: 4"},"ex-diekei|lab|sexual|2":{"C":24.0,"H":16.0,"lo":-0.1,"hi":0.5,"how":"bootstrap of mating outcomes","c":"D-race females mating with D-race males: 24","h":"D-race females mating with M-race males: 16"},"ex-diekei|lab|prehatching|1":{"C":0.425582,"H":0.423889,"lo":-0.0771,"hi":0.0847,"how":"bootstrap of egg batches","c":"hatching of eggs from M-race females x M-race males (weighted): 0.4256","h":"hatching of eggs from M-race females x D-race males (weighted): 0.4239"},"ex-diekei|lab|prehatching|2":{"C":0.320069,"H":0.10991,"lo":0.2352,"hi":0.7224,"how":"bootstrap of egg batches","c":"hatching of eggs from D-race females x D-race males (weighted): 0.3201","h":"hatching of eggs from D-race females x M-race males (weighted): 0.1099"},"ex-diekei|lab|hybrid inviability|1":{"C":0.89,"H":0.58,"lo":0.0964,"hi":0.3433,"how":"bootstrap of families","c":"M-race larvae reaching adulthood on Mikania: 0.8900","h":"F1 larvae (M-race mothers) reaching adulthood on Mikania: 0.5800"},"ex-diekei|lab|hybrid inviability|2":{"C":0.6625,"H":0.2,"lo":0.3356,"hi":1.0,"how":"bootstrap of families","c":"D-race larvae reaching adulthood on Dicliptera: 0.6625","h":"F1 larvae (D-race mothers) reaching adulthood on Dicliptera: 0.2000"},"ex-diekei|cage|habitat (parapatry-like)|2":{"C":155.0,"H":4.0,"lo":0.8994,"hi":0.9874,"how":"bootstrap of host sightings","c":"D-race sightings on Dicliptera: 155","h":"D-race sightings on Mikania: 4"},"ex-diekei|cage|habitat (parapatry-like)|1":{"C":176.0,"H":1.0,"lo":0.9661,"hi":1.0,"how":"bootstrap of host sightings","c":"M-race sightings on Mikania: 176","h":"M-race sightings on Dicliptera: 1"},"ex-diekei|cage|habitat (sympatry-like)|2":{"C":144.0,"H":4.0,"lo":0.8919,"hi":0.9865,"how":"bootstrap of host sightings","c":"D-race sightings on Dicliptera: 144","h":"D-race sightings on Mikania: 4"},"ex-diekei|cage|habitat (sympatry-like)|1":{"C":101.0,"H":6.0,"lo":0.7944,"hi":0.9626,"how":"bootstrap of host sightings","c":"M-race sightings on Mikania: 101","h":"M-race sightings on Dicliptera: 6"},"ex-diekei|cage|sexual (sympatry-like, male-based)|1":{"C":7.0,"H":1.0,"lo":0.25,"hi":1.0,"how":"bootstrap of mating pairs","c":"M-race males paired with M-race females: 7","h":"M-race males paired with D-race females: 1"},"ex-diekei|cage|sexual (sympatry-like, male-based)|2":{"C":5.0,"H":0.0,"lo":1.0,"hi":1.0,"how":"bootstrap of mating pairs","c":"D-race males paired with D-race females: 5","h":"D-race males paired with M-race females: 0"},"ex-diekei|cage|sexual (sympatry-like, female-based)|1":{"C":7.0,"H":0.0,"lo":1.0,"hi":1.0,"how":"bootstrap of mating pairs","c":"M-race females paired with M-race males: 7","h":"M-race females paired with D-race males: 0"},"ex-diekei|cage|sexual (sympatry-like, female-based)|2":{"C":5.0,"H":1.0,"lo":0.0,"hi":1.0,"how":"bootstrap of mating pairs","c":"D-race females paired with D-race males: 5","h":"D-race females paired with M-race males: 1"},"ex-diekei|cage|sexual (parapatry-like, male-based)|1":{"C":10.0,"H":1.0,"lo":0.4545,"hi":1.0,"how":"bootstrap of mating pairs","c":"M-race males paired with M-race females: 10","h":"M-race males paired with D-race females: 1"},"ex-diekei|cage|sexual (parapatry-like, male-based)|2":{"C":11.0,"H":1.0,"lo":0.5,"hi":1.0,"how":"bootstrap of mating pairs","c":"D-race males paired with D-race females: 11","h":"D-race males paired with M-race females: 1"},"ex-diekei|cage|sexual (parapatry-like, female-based)|1":{"C":10.0,"H":1.0,"lo":0.4545,"hi":1.0,"how":"bootstrap of mating pairs","c":"M-race females paired with M-race males: 10","h":"M-race females paired with D-race males: 1"},"ex-diekei|cage|sexual (parapatry-like, female-based)|2":{"C":11.0,"H":1.0,"lo":0.5,"hi":1.0,"how":"bootstrap of mating pairs","c":"D-race females paired with D-race males: 11","h":"D-race females paired with M-race males: 1"},"ex-diekei-ml|lab|habitat|1":{"n":86,"c":"M-race beetles choosing Mikania: 86 of 86","h":"M-race beetles choosing Leucas: 0 of 86"},"ex-diekei-ml|lab|habitat|2":{"n":68,"c":"L-race beetles choosing Leucas: 68 of 68","h":"L-race beetles choosing Mikania: 0 of 68"},"ex-diekei-ml|lab|sexual|1":{"C":0.63,"H":0.74,"lo":-0.2085,"hi":0.0407,"how":"parametric bootstrap from published proportions","c":"mating success, M-race male x M-race female: 0.63 (59 attempts)","h":"mating success, L-race male x M-race female: 0.74 (64 attempts)"},"ex-diekei-ml|lab|sexual|2":{"C":0.79,"H":0.76,"lo":-0.0743,"hi":0.118,"how":"parametric bootstrap from published proportions","c":"mating success, L-race male x L-race female: 0.79 (64 attempts)","h":"mating success, M-race male x L-race female: 0.76 (59 attempts)"},"ex-diekei-ml|lab|prehatching|1":{"C":0.723,"H":0.702,"lo":-0.0102,"hi":0.0399,"how":"parametric bootstrap from published proportions","c":"hatching, M-race female x M-race male: 0.723 (1302 eggs)","h":"hatching, M-race female x L-race male: 0.702 (1130 eggs)"},"ex-diekei-ml|lab|prehatching|2":{"C":0.643,"H":0.678,"lo":-0.0575,"hi":0.0047,"how":"parametric bootstrap from published proportions","c":"hatching, L-race female x L-race male: 0.643 (1075 eggs)","h":"hatching, L-race female x M-race male: 0.678 (978 eggs)"},"ex-diekei-ml|lab|hybrid inviability|1":{"C":0.64,"H":0.65,"lo":-0.122,"hi":0.1192,"how":"parametric bootstrap from published proportions","c":"M-race larvae reaching adulthood on Mikania: 0.64 (100 larvae)","h":"F1 (M-race mothers) reaching adulthood on Mikania: 0.65 (60 larvae)"},"ex-diekei-ml|lab|hybrid inviability|2":{"C":0.81,"H":0.79,"lo":-0.0635,"hi":0.0917,"how":"parametric bootstrap from published proportions","c":"L-race larvae reaching adulthood on Leucas: 0.81 (100 larvae)","h":"F1 (L-race mothers) reaching adulthood on Leucas: 0.79 (70 larvae)"},"ex-diekei-ml13|cage|sexual (parapatry-like)|1":{"C":12.0,"H":0.0,"lo":1.0,"hi":1.0,"how":"bootstrap of mating pairs","c":"M-race females paired with M-race males: 12","h":"M-race females paired with L-race males: 0"},"ex-diekei-ml13|cage|sexual (parapatry-like)|2":{"C":16.0,"H":0.0,"lo":1.0,"hi":1.0,"how":"bootstrap of mating pairs","c":"L-race females paired with L-race males: 16","h":"L-race females paired with M-race males: 0"},"ex-diekei-ml13|cage|sexual (sympatry-like)|1":{"C":16.0,"H":1.0,"lo":0.6471,"hi":1.0,"how":"bootstrap of mating pairs","c":"M-race females paired with M-race males: 16","h":"M-race females paired with L-race males: 1"},"ex-diekei-ml13|cage|sexual (sympatry-like)|2":{"C":15.0,"H":2.0,"lo":0.4118,"hi":1.0,"how":"bootstrap of mating pairs","c":"L-race females paired with L-race males: 15","h":"L-race females paired with M-race males: 2"},"ex-diekei-ml13|cage|habitat (parapatry-like)|1":{"C":359.0,"H":13.0,"lo":0.8925,"hi":0.9624,"how":"bootstrap of host sightings","c":"M-race sightings on Mikania: 359","h":"M-race sightings on Leucas: 13"},"ex-diekei-ml13|cage|habitat (parapatry-like)|2":{"C":322.0,"H":3.0,"lo":0.9569,"hi":1.0,"how":"bootstrap of host sightings","c":"L-race sightings on Leucas: 322","h":"L-race sightings on Mikania: 3"},"ex-diekei-ml13|cage|habitat (sympatry-like)|1":{"C":401.0,"H":2.0,"lo":0.9752,"hi":1.0,"how":"bootstrap of host sightings","c":"M-race sightings on Mikania: 401","h":"M-race sightings on Leucas: 2"},"ex-diekei-ml13|cage|habitat (sympatry-like)|2":{"C":305.0,"H":0.0,"lo":1.0,"hi":1.0,"how":"bootstrap of host sightings","c":"L-race sightings on Leucas: 305","h":"L-race sightings on Mikania: 0"}},
+  setups: { lab: ["Laboratory, no host plants", "T0010", [1, 1, 4]], cage: ["Field cage, both host plants", "T0013", [1, 1, 2]] }
+};
+const DIEKEI_N = DIEKEI.pairs.reduce((s, p) => s + p.rows.length * 2, 0);
+const dkSrc = pr => pr.src === "ml13"
+  ? { short: DIEKEI.ml13.short, ref: DIEKEI.ml13.ref, doi: DIEKEI.ml13.doi, data: DIEKEI.ml13.data, note: `Data from ${DIEKEI.ml13.short} (host sightings: Table 3, sexes pooled; mating pairs: Table 2); RI and codes from ${DIEKEI.short}, Table S15 (corrected).` }
+  : pr.src === "ml"
+  ? { short: DIEKEI.ml.short, ref: DIEKEI.ml.ref, doi: DIEKEI.ml.doi, data: DIEKEI.ml.data, note: `Data from ${DIEKEI.ml.short} (published proportions and counts); RI and codes from ${DIEKEI.short}, Table S15 (corrected).` }
+  : { short: DIEKEI.short, ref: DIEKEI.ref, doi: DIEKEI.doi, data: DIEKEI.data, dataLink: DIEKEI.dataLink, note: `Data from ${DIEKEI.short} (github.com/diekei/2026_EE_diekei_dicliptera_speciation); codes from Table S15 (corrected).` };
+const dkIn = (pr, su, bar, j) => DIEKEI.inputs[`${pr.id}|${su}|${bar}|${j + 1}`];
+function dkValues(x) {
+  if (x.n) { const r = R.choiceTestRI(x.n, x.n); return { mode: "choice", v: { k: String(x.n), n: String(x.n) }, RI: r.RI, lo: r.lo, hi: r.hi, a: r.C, b: r.H, method: r.method }; }
+  return { mode: "HC", v: { C: String(x.C), H: String(x.H), lo: String(x.lo), hi: String(x.hi) }, RI: R.calcRI("HC", x.C, x.H), lo: x.lo, hi: x.hi, a: x.C, b: x.H,
+    method: `RI4 from C and H; 95% CI from ${x.how} (10,000 resamples)` };
+}
+const dkNote = x => `C: ${x.c}. H: ${x.h}.` + (x.n ? " Every beetle chose its own host; exact binomial (Clopper-Pearson) CI." : ` CI: ${x.how}, 10,000 resamples, re-run of the authors' script (may differ slightly from the paper's CIs by chance).`);
+function diekeiRowsHTML() {
+  let n = 0;
+  return DIEKEI.pairs.map(pr => pr.rows.map(([su, bar, key, r1, r2]) => { const [k, C, H] = DIEKEI.dir[key], c = R.walk(R.componentNode, DIEKEI.comp[key]).code, T = DIEKEI.setups[su][1];
+    return [[C, H, r1, "M-race"], [R.mirror(C), R.mirror(H), r2, pr.short2]].map(([cc, hh, ri, who], j) => { n++; const d = R.lookupDirection(k, cc, hh).code, x = dkIn(pr, su, bar, j), V = dkValues(x);
+      return `<div class="ex"><span class="num">D${n}</span><pre>${esc(`M-race × ${pr.short2}. ${DIEKEI.setups[su][0]}: ${bar}\nIsolation of the ${who}\nC: ${x.c}\nH: ${x.h}\n${dkSrc(pr).note}`)}</pre><div><div class="rep2">${esc(R.report(V.RI, c, d, T))} <span class="ci">95% CI ${R.fmt(V.lo)} to ${R.fmt(V.hi)}</span></div>
+        <div class="terms">${esc(R.term(c))} · ${esc(R.term(d).split(" // ").pop())} · ${esc(R.term(T))}</div></div></div>`; }).join(""); }).join("")).join("");
+}
+const EXG = (() => { const g = []; (RIO_DATA.examples || []).forEach(e => { const k = e.l1 + "|" + e.l2 + "|" + e.description; let x = g.find(y => y.k === k); if (!x) g.push(x = { k, rows: [] }); x.rows.push(e); }); return g; })();
+function openExample(i) {
+  enterPractice();
+  const { study: st, estimates } = R.exampleStudy(EXG[i].rows);
+  S.studies = S.studies.filter(x => x.id !== st.id).concat(st); S.estimates = S.estimates.filter(x => x.studyId !== st.id).concat(estimates);
+  S.studyId = st.id; savePractice(); F = blankForm({ setupId: st.setups[0].id }); S.setupEdit = null; studyMsg = "";
+  renderAll(); window.scrollTo({ top: 0, behavior: "smooth" }); toast(`Opened ${estimates.length} worked example${estimates.length === 1 ? "" : "s"}: click Edit on any row to see how it was keyed`);
+}
+function loadExample() {
+  enterPractice();
+  const ids = DIEKEI.pairs.map(p => p.id);
+  S.estimates = S.estimates.filter(x => !ids.includes(x.studyId)); S.studies = S.studies.filter(x => !ids.includes(x.id));
+  DIEKEI.pairs.forEach(pr => {
+    const src = dkSrc(pr);
+    const st = { id: pr.id, example: true, nameManual: true, name: `H. diekei (M-race) × ${pr.l2} (${src.short})`,
+      ref: src.ref + (pr.src !== "main" ? ` (RI values compiled in ${DIEKEI.short}, Table S15, corrected)` : " (Table S15, corrected)"), doi: src.doi, l1: "H. diekei (M-race)", l2: pr.l2, setups: [], meta: { study: { data: src.data || "", dataLink: src.dataLink || "" } } };
+    st.setups = Object.entries(DIEKEI.setups).filter(([k]) => pr.rows.some(r => r[0] === k)).map(([k, [name, code, answers]]) => ({ id: `${pr.id}-${k}`, name, code, answers, steps: R.walk(R.contextNode, answers, [st.l1, st.l2]).steps.map(x => x.a) }));
+    S.studies.push(st); put("studies", st);
+    pr.rows.forEach(([su, bar, key, r1, r2], i) => { const [k, C, H] = DIEKEI.dir[key], w = R.walk(R.componentNode, DIEKEI.comp[key]);
+      [[C, H], [R.mirror(C), R.mirror(H)]].forEach(([c, h], j) => { const x = dkIn(pr, su, bar, j);
+        put("estimates", Object.assign({ id: `${pr.id}-${i}-${j}`, studyId: st.id, setupId: `${pr.id}-${su}`, barrier: bar,
+        notes: dkNote(x) + " " + src.note, kind: "HC", compCode: w.code, compOverride: null,
+        compAnswers: DIEKEI.comp[key], compRefine: null, compSteps: w.steps.map(x => nameify(x.a, st)), dirType: k, C: c, H: h, dirCode: R.lookupDirection(k, c, h).code, created: i * 2 + j }, dkValues(x))); }); });
+  });
+  S.studyId = DIEKEI.pairs[0].id;
+  F = blankForm({ setupId: DIEKEI.pairs[0].id + "-lab" }); S.setupEdit = null; studyMsg = ""; renderAll(); window.scrollTo({ top: 0, behavior: "smooth" });
+  toast(`Opened the H. diekei example (2 race pairs, ${DIEKEI.pairs.length} studies, ${DIEKEI_N} estimates) in practice mode`);
+}
+function newStudy() { let nm = "New study", i = 2; while (nameTaken(nm, null)) nm = `New study ${i++}`; studyMsg = ""; const st = { id: uid(), name: nm, ref: "", l1: "", l2: "", setups: [] }; S.studyId = st.id; put("studies", st); F = blankForm(); S.setupEdit = null; renderAll(); $("l1").focus(); }
+
+document.addEventListener("click", ev => {
+  const img = ev.target.closest("img[data-full]"); if (img) { $("lbImg").src = (window.RIO_FIGS || {})[img.dataset.full]; $("lightbox").hidden = false; $("lbClose").focus(); return; }
+  if (ev.target.id === "lightbox" || ev.target.classList.contains("lbinner")) { $("lightbox").hidden = true; return; }
+  const t = ev.target.closest("button"); if (!t) { return; }
+  const st = study(), d = t.dataset;
+  if (t.id !== "delStudy" && t.id !== "setupDel" && !d.del && t.id !== "clearPractice") S.delArm = null;
+  if (t.id === "newStudy" || t.id === "newStudy2") return newStudy();
+  if (t.id === "metaToggle") { S.metaOpen = !S.metaOpen; return renderMeta(); }
+  if (d.tab) { S.tab = d.tab; return renderTab(); }
+  if (d.goto) { S.tab = d.goto; renderTab(); $("reference").scrollIntoView({ behavior: "smooth" }); return; }
+  if (d.full) { $("lbImg").src = (window.RIO_FIGS || {})[d.full]; $("lightbox").hidden = false; $("lbClose").focus(); return; }
+  if (t.id === "lbClose") { $("lightbox").hidden = true; return; }
+  if (t.id === "nameAuto" && st) { st.nameManual = false; studyMsg = ""; applyName(st); put("studies", st); return renderAll(); }
+  if (t.id === "doiLook" && st) { st.doi = $("doi").value.trim(); return lookupDOI(st); }
+  if (t.id === "loadEx" || t.id === "loadEx2") return loadExample();
+  if (d.exopen) return openExample(+d.exopen);
+  if (t.id === "leavePractice") return leavePractice();
+  if (t.id === "clearPractice") { if (S.delArm !== "practice") { S.delArm = "practice"; t.textContent = "Click again to clear"; return; } S.studies = []; S.estimates = []; S.studyId = null; S.delArm = null; savePractice(); F = blankForm(); renderAll(); $("clearPractice").textContent = "Clear practice studies"; return; }
+  if (d.mapfor) return openMap(d.mapfor);
+  if (t.id === "mapClose") { $("mapBox").hidden = true; return; }
+  if (t.id === "mapSearch") return mapSearch();
+  if (d.gbif) { const ix = d.gbif.indexOf("|"); return gbifPick(d.gbif.slice(0, ix), d.gbif.slice(ix + 1)); }
+  if (d.gbifclose) { $("sugg-" + d.gbifclose).innerHTML = ""; return; }
+  if (d.inatnext && PHOTO[d.inatnext]) { PHOTO[d.inatnext].i++; return refreshPhotos(); }
+  if (d.inatreset && PHOTO[d.inatreset]) { PHOTO[d.inatreset].i = 0; return refreshPhotos(); }
+  if (t.id === "delStudy") { if (S.delArm !== "study") { S.delArm = "study"; return renderStudy(); }
+    S.estimates.filter(e => e.studyId === st.id).forEach(e => del("estimates", e.id)); del("studies", st.id); S.studyId = S.studies[0]?.id || null; S.delArm = null; F = blankForm(); return renderAll(); }
+  if (t.id === "addSetup") { S.setupEdit = { id: null, name: "", answers: [], override: null }; return renderSetupPanel(); }
+  if (d.eds) { const x = setupOf(d.eds); S.setupEdit = { id: x.id, name: x.name, answers: x.answers || [], override: x.answers && x.answers.length ? null : x.code }; return renderSetupPanel(); }
+  if (t.id === "setupCancel") { S.setupEdit = null; return renderSetupPanel(); }
+  if (t.id === "setupSave") { const E = S.setupEdit, w = E.override ? { code: E.override, steps: [] } : R.walk(R.contextNode, E.answers, names(st));
+    const x = { id: E.id || uid(), name: ($("setupName").value || "").trim() || R.term(w.code), code: w.code, answers: E.override ? [] : E.answers, steps: w.steps.map(s => s.a) };
+    st.setups = (st.setups || []).filter(s => s.id !== x.id).concat(x); put("studies", st); S.setupEdit = null; if (!F.setupId) F.setupId = x.id; return renderAll(); }
+  if (t.id === "setupDel") { if (S.estimates.some(e => e.setupId === S.setupEdit.id)) return toast("Setup is used by saved estimates; delete those first");
+    if (S.delArm !== "setup") { S.delArm = "setup"; return renderSetupPanel(); }
+    st.setups = st.setups.filter(s => s.id !== S.setupEdit.id); put("studies", st); S.setupEdit = null; S.delArm = null; return renderAll(); }
+  if (d.ans) { const [tag, i] = d.ans.split(":");
+    if (tag === "ctx") { S.setupEdit.answers.push(+i); S.setupEdit.name = $("setupName").value; return renderSetupPanel(); }
+    F.compAnswers.push(+i); F.compRefine = null; F.compOverride = null; return renderBuilder(); }
+  if (d.back) { const [tag, i] = d.back.split(":");
+    if (tag === "ctx") { S.setupEdit.answers = S.setupEdit.answers.slice(0, +i); S.setupEdit.name = $("setupName").value; return renderSetupPanel(); }
+    F.compAnswers = F.compAnswers.slice(0, +i); F.compRefine = null; return renderBuilder(); }
+  if (d.reset) { if (d.reset === "ctx") { S.setupEdit.answers = []; S.setupEdit.override = null; S.setupEdit.name = $("setupName").value; return renderSetupPanel(); }
+    F.compAnswers = []; F.compRefine = null; F.compOverride = null; return renderBuilder(); }
+  if ("ref" in d) { F.compRefine = d.ref || null; return renderBuilder(); }
+  if (d.type) { if (F.dirType !== d.type) { F.dirType = d.type; F.C = []; F.H = []; } return renderBuilder(); }
+  if (t.id === "mirror") { F.C = R.mirror(F.C); F.H = R.mirror(F.H); return renderBuilder(); }
+  if (t.id === "save" || t.id === "saveMirror") return saveEstimate(t.id === "saveMirror");
+  if (t.id === "clear" || t.id === "cancelEdit") { F = blankForm({ setupId: F.setupId }); renderBuilder(); return renderTable(); }
+  if (d.edit) { const e = S.estimates.find(x => x.id === d.edit); S.studyId = e.studyId;
+    F = blankForm({ id: e.id, setupId: e.setupId, barrier: e.barrier, notes: e.notes, compAnswers: [...(e.compAnswers || [])], compRefine: e.compRefine, compOverride: e.compOverride || (e.compAnswers && e.compAnswers.length ? null : e.compCode),
+      dirType: e.dirType, C: [...(e.C || [])], H: [...(e.H || [])], mode: e.mode || "RI", v: Object.assign({}, e.v || { RI: e.RI }) });
+    renderAll(); window.scrollTo({ top: $("builder").offsetTop - 10, behavior: "smooth" }); return; }
+  if (d.del) { if (S.delArm !== d.del) { S.delArm = d.del; return renderTable(); } del("estimates", d.del); S.delArm = null; if (F.id === d.del) F = blankForm(); return renderAll(); }
+  if (t.id === "copyCsv" || t.id === "copyTab") { const txt = t.id === "copyCsv" ? csvRows(rowsInScope()) : twoCol(rowsInScope());
+    navigator.clipboard.writeText(txt).then(() => toast("Copied to clipboard"), () => toast("Clipboard blocked here; use Download CSV")); return; }
+  if (t.id === "dlCsv") { const p = window.claude && window.claude.use ? window.claude.use("downloads") : null;
+      if (!p) { downloadLocal(); return; }
+      p.then(dl => { if (!dl) return downloadLocal();
+      dl.save({ filename: "rio_estimates.csv", data: csvRows(rowsInScope()) }).then(() => toast("CSV saved"), () => toast("Download declined")); }); return; }
+  if (t.id === "impBtn") return $("imp").click();
+  if (t.id === "backupNow") { if (downloadLocal(S.estimates, `rio_backup_${new Date().toISOString().slice(0, 10)}.csv`)) { try { localStorage.setItem(LSB, String(Date.now())); } catch (e) {} renderBackup(); toast("Backup saved to your downloads"); } return; }
+  if (d.ptype) { S.plot.type = d.ptype; return drawPlot(); }
+  if (t.id === "pSvg") return plotDownload("svg");
+  if (t.id === "pPng") return plotDownload("png");
+  if (t.id === "agreeBtn") { S.showAgree = !S.showAgree; return renderAgree(); }
+});
+document.addEventListener("mousedown", ev => { if (ev.target.closest("[data-gbif],[data-gbifclose]")) ev.preventDefault(); });
+document.addEventListener("keydown", ev => { if (ev.key === "Escape") { if (!$("lightbox").hidden) $("lightbox").hidden = true; else if (!$("mapBox").hidden) $("mapBox").hidden = true; }
+  if (ev.key === "Enter" && ev.target.id === "mapQ") mapSearch(); });
+document.addEventListener("error", ev => { const el = ev.target; if (el && el.matches && el.matches("img.tx")) el.replaceWith(Object.assign(document.createElement("span"), { className: "offnote", textContent: "Photo can't be shown here" })); }, true);
+document.addEventListener("change", ev => {
+  const t = ev.target, st = study();
+  if (t.dataset.meta && st) { const [g, id] = t.dataset.meta.split("."); st.meta = Object.assign({}, st.meta); st.meta[g] = Object.assign({}, st.meta[g], { [id]: t.value.trim() }); delete st.meta[g].photo;
+    if (id === "sciName") { const x = st.meta[g]; if (x.acceptedName !== x.sciName || !x.sciName) { x.gbifKey = ""; x.acceptedName = ""; x.gbifStatus = ""; x.taxonSource = ""; }
+      const nm = x.sciName.split(/\s+/); if (nm.length >= 2 && !x.genus && /^[A-Z]/.test(nm[0])) { x.genus = nm[0]; x.species = nm.slice(1).join(" "); renderMeta(true); } const gi = $("gbif-" + g); if (gi) gi.innerHTML = gbifInfo(x); }
+    put("studies", st); const [f, n] = metaCount(st); const mc = document.querySelector(".mcount"); if (mc) mc.textContent = `${f} of ${n} fields filled: taxonomy, host, sample origin, how the pair differs, and where the raw data are`;
+    if (id === "lat" || id === "lon") $("geo-" + g).innerHTML = geoHTML(st, g);
+    if (id === "dataLink" && $("dlink")) $("dlink").innerHTML = dataLinkHTML(st.meta.study);
+    if (id === "ltype" || id === "country") renderMeta(true);
+    if (id === "genus" || id === "species") refreshPhotos(); return; }
+  if (t.id === "exC") { S.exC = t.value; return renderExamples(); }
+  const pmap = { pScope: "scope", pfamily: "family", pcontext: "context", pcoder: "coder", pGroup: "group", pColor: "color", pUnit: "unit", pForm: "form" };
+  if (pmap[t.id]) { S.plot[pmap[t.id]] = t.value; return drawPlot(); }
+  if (t.id === "studySel") { studyMsg = ""; S.studyId = t.value; F = blankForm(); S.setupEdit = null; saveLocal(); return renderAll(); }
+  if (["l1", "l2", "ref", "doi"].includes(t.id) && st) { st[t.id] = t.value.trim(); if (t.id === "ref") st.short = null; studyMsg = ""; applyName(st); put("studies", st); return renderAll(); }
+  if (t.id === "sname" && st) { const v = t.value.trim();
+    if (!v) { st.nameManual = false; studyMsg = ""; applyName(st); }
+    else if (nameTaken(v, st.id)) { studyMsg = `Another study is already called “${v}”. Choose a different name.`; t.value = st.name || ""; return renderStudy(); }
+    else { st.name = v; st.nameManual = v !== autoName(st); studyMsg = ""; }
+    put("studies", st); return renderAll(); }
+  if (t.id === "setupSel") { F.setupId = t.value || null; return updateLive(); }
+  if (t.id === "mode") { F.mode = t.value; F.v = {}; return renderBuilder(); }
+  if (t.dataset.grp) { const g = t.dataset.grp; F[g] = t.checked ? [...F[g], t.value] : F[g].filter(x => x !== t.value); return renderBuilder(); }
+  if (t.id === "compDirect") { F.compOverride = t.value || null; F.compAnswers = []; F.compRefine = null; return renderBuilder(); }
+  if (t.id === "ctxDirect") { S.setupEdit.override = t.value || null; S.setupEdit.answers = []; S.setupEdit.name = $("setupName").value; return renderSetupPanel(); }
+  if (t.id === "imp" && t.files.length) { importFiles([...t.files]); t.value = ""; }
+  if (t.id === "coder") { S.coder = t.value.trim(); try { localStorage.setItem("rio-classifier-coder", S.coder); } catch (e) {} }
+});
+let deb;
+document.addEventListener("input", ev => {
+  const t = ev.target;
+  if (t.dataset.v) { F.v[t.dataset.v] = t.value.trim(); clearTimeout(deb); deb = setTimeout(updateLive, F.mode === "props" ? 250 : 0); }
+  if (t.id === "barrier") { F.barrier = t.value; updateLive(); }
+  if (t.id === "notes") F.notes = t.value;
+  if (t.id === "exQ") { S.exQ = t.value; renderExamples(); }
+  if (t.dataset.meta && /\.sciName$/.test(t.dataset.meta)) gbifSuggest(t.dataset.meta.split(".")[0], t.value);
+});
+$("scope").addEventListener("change", e => { S.scope = e.target.value; renderTable(); });
+
+function downloadLocal(rows, name) { try { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csvRows(rows || rowsInScope())], { type: "text/csv" })); a.download = name || "rio_estimates.csv"; document.body.appendChild(a); a.click(); a.remove(); return true; } catch (e) { toast("Download blocked here; use Copy CSV"); return false; } }
+function renderAll() { if (!study() && S.studies.length) S.studyId = S.studies[0].id; renderStudy(); renderBuilder(); renderTable(); }
+$("ver").textContent = RIO_DATA.version;
+try { S.coder = localStorage.getItem("rio-classifier-coder") || ""; } catch (e) { S.coder = ""; } $("coder").value = S.coder;
+renderTab(); renderPracticeBar();
+{ const pf = $("pfig"); let pw = 0; const pro = new ResizeObserver(() => { if (pf.clientWidth !== pw) { pw = pf.clientWidth; drawPlot(); } }); pro.observe(pf);
+  pf.addEventListener("mousemove", plotTip); pf.addEventListener("mouseleave", () => { $("ptip").hidden = true; });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", drawPlot);
+  new MutationObserver(drawPlot).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  if (!OFFLINE) $("pPng").hidden = true; }
+loadLocal(); renderAll();
+
+/* ---------- artifact database (when hosted) ---------- */
+if (window.claude && claude.use) {
+  claude.use("db").then(d => {
+    if (!d) return;
+    db = d; $("dbdot").classList.add("on"); $("dbstat").textContent = "Connecting to the artifact database…";
+    let got = { studies: false, estimates: false };
+    const timer = setTimeout(() => { $("dbstat").textContent = "Database not reachable yet; showing this browser's copy"; }, 10000);
+    const sub = coll => d.collection(coll).onSnapshot(snap => {
+      const list = snap.docs.map(x => Object.assign({}, x.data()));
+      const tgt = S.practice ? S.real : S;
+      if (coll === "studies") tgt.studies = list; else tgt.estimates = list.sort((a, b) => (a.created || 0) - (b.created || 0));
+      got[coll] = true;
+      if (!snap.metadata.fromCache && got.studies && got.estimates) { clearTimeout(timer); if (!S.practice) $("dbstat").textContent = "Saved to this artifact's database"; }
+      if (S.practice) return;
+      saveLocal(); if (!S.setupEdit) renderAll(); else { renderTable(); }
+    }, () => { clearTimeout(timer); db = null; $("dbdot").classList.remove("on"); $("dbstat").textContent = "Saved in this browser only"; });
+    sub("studies"); sub("estimates");
+  });
+}
+}
+</script>
+</body>
+</html>
