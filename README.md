@@ -20,15 +20,15 @@ Claude (Anthropic). Please also cite Walker et al. (2026) for the ontology.
 
 ## Using it
 
-Open `rio_classifier.html` in any modern browser. Nothing to install.
+Open `rio_classifier.html` in any modern browser. Nothing to install, and it works offline.
 
-- **Offline copy** (the file opened from disk): data are saved in that browser only, so use
-  *Back up now* regularly. With an internet connection, the offline copy can also look up DOIs
-  (Crossref), taxon names (GBIF and the Catalogue of Life), sample locations on a map (Esri basemaps, OpenStreetMap
-  Nominatim for place names, Open-Meteo for elevation) and show reference photos of taxa
-  (iNaturalist; display only, never saved).
-- **Hosted copy** (claude.ai artifact): data are saved in the artifact's own database, shared with
-  anyone the owner adds as an editor. Outside lookups are not available there.
+- Your data are saved in that browser only (on that computer), so use *Back up now* regularly;
+  it downloads a CSV of all estimates. To restore it or move to another computer or browser,
+  load that CSV with *Import CSV*.
+- With an internet connection, it can also look up DOIs (Crossref), taxon names (GBIF and the
+  Catalogue of Life), sample locations on a map (Esri basemaps, OpenStreetMap Nominatim for place
+  names, Open-Meteo for elevation) and show reference photos of taxa (iNaturalist; display only,
+  never saved). Without a connection, everything else still works.
 
 Features:
 - Guided questions for the three RIO domains, with the RIO definitions, notes, glossary,
@@ -42,7 +42,7 @@ Features:
 - Coder names on every estimate; importing several people's CSVs skips duplicates, and
   *Compare coders* reports agreement and lists disagreements.
 - Plots: RI dot plot, asymmetry between directions, and coverage of barriers or taxa, for one
-  study or all, with choice of grouping and colour; downloadable as SVG (and PNG offline).
+  study or all, with choice of grouping and colour; downloadable as SVG and PNG.
   Groups get colours from a fixed "Mid Century Modern" order (most distinct first, up to 28) plus a marker shape;
   click groups in the legend to highlight them. `rio_plots.R` uses the same colours and shapes.
 
@@ -65,11 +65,15 @@ Features:
 | `rio_plots.R` | Recreates the three plots in R (ggplot2) from an exported CSV |
 | `LICENSE` | MIT licence for the code; RIO content stays under CC BY 4.0 |
 
-## Changing it
+## For maintainers: updating the tool
+
+Not needed for using the tool. Requirements: Python 3 with `openpyxl` for `extract.py`
+(`pip install openpyxl`); Node.js for `test.js`. `build.py` needs only standard Python.
 
 ```bash
 # 1. After a new RIO workbook release: re-extract the terms
-python3 extract.py RIO.v.X.xlsx . "RIO vX (date; citation)"
+#    (file name, output folder, version label)
+python3 extract.py RIO.v.1.02.xlsx . "RIO v1.02 (27 Nov 2026; Walker et al. 2026)"
 
 # 2. After editing app.html, rio_core.js, plots.js or countries.js: rebuild the page
 python3 build.py
