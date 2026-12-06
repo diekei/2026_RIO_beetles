@@ -41,10 +41,12 @@ Features:
 - Practice mode for opening worked examples without touching your own data.
 - Coder names on every estimate; importing several people's CSVs skips duplicates, and
   *Compare coders* reports agreement and lists disagreements.
-- Plots: RI dot plot, asymmetry between directions, and coverage of barriers or taxa, for one
-  study or all, with choice of grouping and colour; downloadable as SVG and PNG.
-  Groups get colours from a fixed "Mid Century Modern" order (most distinct first, up to 28) plus a marker shape;
-  click groups in the legend to highlight them. `rio_plots.R` uses the same colours and shapes.
+- Exploratory plots for a quick visual look at the data: RI dot plot,
+  asymmetry between directions, and coverage of barriers or taxa, for one study or all, with
+  choice of grouping and colour; downloadable as SVG and PNG. Groups get colours from a fixed
+  "Mid Century Modern" order (most distinct first, up to 28) plus a marker shape; click groups
+  in the legend to highlight them. `rio_plots.R` recreates the same plots in R as a starting
+  point for your own figures.
 
 ## Files
 
