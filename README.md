@@ -7,7 +7,8 @@ RIO tables; the tool assigns the component, direction and context codes, calcula
 (Sobel & Chen 2014), and keeps a database of coded estimates with study metadata, ready for
 comparative work.
 
-Built on RIO v1.02 (27 Nov 2026).
+Built on RIO v1.02 (27 Nov 2026), downloaded from the Speciation Network resources page:
+https://speciation-network.pages.ist.ac.at/resources/
 
 Developed by Arif Maulana, with assistance from Claude (Anthropic). Contact: am75@sanger.ac.uk.
 An independent tool, not an official RIO product.
